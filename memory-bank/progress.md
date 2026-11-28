@@ -1,6 +1,56 @@
 # Development Progress
 
-Last updated: 2026-11-13
+Last updated: 2026-11-28
+
+## Update 2026-11-28 - Real-Time Systems Part 2: the agent's chat, streamed and interruptible over WebSocket
+
+Goals accomplished. The brief is the updated `lead-instr.png` (Valentina Cruz's CX team: the chat answers all at once and cannot be redirected), with its checklist in `stages-todo.png` (Backend / Frontend / Testing) and the developer-supplied BRIEFING `real-time-communication-context.md`. Work is on `feature/websocket-chat`. It extends the existing `POST /agent/query` -> `runner.run_agent()` path; the agent's logic, tools and memory are unchanged. Full write-up: `docs/agent/agent-chat.md`.
+
+- Decided with the developer: the backoffice `/knowledge` page becomes the streamed **Support assistant** (`/knowledge/query` stays in the API); admins may watch any session read-only; `client_id` is optional, with no picker.
+- Design answers (in the doc):
+  - WebSocket, because the interrupt must be ordered with the same session's token stream;
+  - one producer per session (the hub) and pub/sub subscribers, so one agent call per turn;
+  - stream abort is not LangGraph `interrupt()`.
+- Backend (`services/`):
+  - Spiked first on LangGraph 1.2.20. `custom` events reach the sync `stream()` mid-node (0.2-0.6 s before the node returns), contextvars reach the node threads, and raising at a node's start or end event stops the next node from starting. Closing the stream waits for the running node, so the model loop checks the cancel itself.
+  - `services/agent/streaming.py`: `GenerationControl` with its commit point, `emit_token` (custom mode) and `JsonStringFieldStream`.
+  - `respond.py` streams the same call when a control is active; `runner.py` takes `control=`, forwards the tokens, checks the control per event, and records `interrupted`.
+  - `tracing.py` gets the `interrupted` status; the table rebuild was generalised.
+  - `services/agent/chat/`: the models, store, broker, hub and router. `user_from_token` was factored out of `get_current_user`, so the socket uses the same JWT check.
+  - The `AGENT_CHAT_PATH` setting (`.env.example`, Compose).
+- Frontend (`uis/backoffice`): `lib/agent-chat.ts` and the rewritten `KnowledgeAssistantPage.tsx`; the nav entry reads "Support assistant".
+- Tests: 72 new backend tests (contract 23, streaming 29, WebSocket 20) and 28 Jest tests. Stable over 10+ repeated runs. The MCP guard test now allows `respond.py` to name exactly `httpx.HTTPError`, nothing else.
+- Live verification (real uvicorn and real WebSockets over TCP, with the model, planner and retrieval stubbed; then Chrome on the real page via `next dev`):
+  - streaming: the first token at 0.59 s;
+  - an interrupt closed the model stream at 29/117 chunks, with no late token;
+  - the redirect became a new message;
+  - two subscribers got identical frames from one model call;
+  - a reconnect mid-answer resumed at the next `sequence`;
+  - SIGTERM mid-answer: close 1012, the partial was kept, and the client reconnected with backoff 0.5/1/2/4 s and got all of its messages back;
+  - the browser pill went "Reconnecting in 1 s…" -> Live.
+- A real issue found live and fixed: a message sent while the model was still writing its self-evaluation marked a fully shown answer "Interrupted". The commit point is now "the answer is whole" (unit and WebSocket tests added; re-checked in Chrome: 87/87 chunks, then the next turn).
+- Verification:
+  - backend **1502 passed, 51 skipped** (the two recorded-eval files excluded, as before);
+  - Jest **319 passed** (14 suites);
+  - `tsc` and ESLint clean;
+  - `ruff format` / `ruff check` clean on the changed files, except the pre-existing FLY002 at `respond.py:95`, left as it was;
+  - mypy clean on `services/agent` and the new tests (34 files).
+- Environment notes for this fresh clone (`MiguelN-AI-Trackflow-project-1`):
+  - The `.venv` is Python 3.11.18; 3.14 is not installed here.
+  - macOS keeps setting the `hidden` flag on `.venv` files, and this CPython skips hidden `.pth` files, so `trackflow_shared` and the editable install are not importable. The workaround used: `PYTHONPATH=$PWD:$PWD/packages/shared`.
+  - XGBoost needs `DYLD_LIBRARY_PATH=.venv/lib/python3.11/site-packages/sklearn/.dylibs`.
+  - `uv` is at `~/.local/bin/uv`, not on PATH.
+  - There is no `.env`, and Docker Desktop is not installed.
+
+Still missing / next goals:
+1. **The live check with the real models** (runbook in `docs/agent/agent-chat.md` -> Pending). It needs the developer's `.env` (LLM gateway, Qdrant). It confirms that the 4Geeks gateway streams tool-call argument deltas incrementally; if it buffers them, the tokens arrive in one burst and must be reported, not worked around.
+2. Commit when asked (AGENTS.md workflow). Ask whether `real-time-communication-context.md` and the updated PNGs go in.
+3. Fix the local environment: either stop the `hidden` flag (move the venv out of `~/Documents`, or `UV_PROJECT_ENVIRONMENT`), or keep the `PYTHONPATH` workaround.
+4. Optional:
+   - Redis pub/sub and a per-session lease for several API workers;
+   - persist the partial text while it streams (a crash now leaves the message `failed` with no text);
+   - the telemetry section for `/knowledge`.
+5. Still open from MEM-092: re-record the agent evals against the live stack; Auth0 and the MCP Playground run.
 
 ## Update 2026-11-13 - Agent memory and self-improvement (MEM-092)
 

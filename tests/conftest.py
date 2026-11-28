@@ -13,6 +13,7 @@ from services.agent import config as agent_config
 from services.agent import graph as agent_graph
 from services.agent import planner as agent_planner
 from services.agent import tracing as agent_tracing
+from services.agent.chat import store as agent_chat_store
 from services.agent.memory import classifier as agent_memory_classifier
 from services.agent.memory import store as agent_memory_store
 from services.agent.tools import mcp_client as agent_mcp_client
@@ -132,6 +133,7 @@ def _reset_agent_store() -> None:
     agent_config.get_agent_settings.cache_clear()
     agent_tracing.get_trace_store.cache_clear()
     agent_memory_store.get_memory_store.cache_clear()
+    agent_chat_store.get_chat_store.cache_clear()
     _PLANNER_CLIENT_CACHE.cache_clear()
     _CLASSIFIER_CLIENT_CACHE.cache_clear()
     agent_oauth.reset_credentials()
@@ -160,6 +162,7 @@ def isolated_agent_store(tmp_path, monkeypatch):
     """
     monkeypatch.setenv("AGENT_STORE_PATH", str(tmp_path / "agent_runs.sqlite"))
     monkeypatch.setenv("AGENT_MEMORY_PATH", str(tmp_path / "agent_memory.sqlite"))
+    monkeypatch.setenv("AGENT_CHAT_PATH", str(tmp_path / "agent_chat.sqlite"))
     for name, value in AGENT_TOOL_SETTINGS.items():
         monkeypatch.setenv(name, value)
     _reset_agent_store()

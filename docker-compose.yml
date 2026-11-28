@@ -70,6 +70,9 @@ services:
       # The agent's memory (MEM-092): proposals, the decision log and the approved
       # memories, on the same volume so they survive restarts.
       AGENT_MEMORY_PATH: /app/var/agent_memory.sqlite
+      # The streamed chat (Real-Time Systems Part 2): sessions and messages, so a
+      # client reconnecting after a restart gets its conversation back.
+      AGENT_CHAT_PATH: /app/var/agent_chat.sqlite
       # The agent reads tickets and stock only through the MCP server, as an
       # OAuth client with the read scopes.
       AGENT_MCP_URL: ${COMPOSE_AGENT_MCP_URL:-http://mcp:8100/mcp}

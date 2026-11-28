@@ -550,7 +550,18 @@ def test_the_agent_has_no_path_to_the_services_but_the_mcp_server():
         assert "mcps" not in imported, (
             f"{path.name}: the agent is a client; it must not import the server"
         )
-        if "httpx" in imported:
+        if "httpx" in imported and path.name == "respond.py":
+            # The streamed generation (Real-Time Systems Part 2) only names httpx's
+            # error class, to report a model stream dropped mid-answer: no request.
+            used = {
+                node.attr
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "httpx"
+            }
+            assert used == {"HTTPError"}, used
+        elif "httpx" in imported:
             # Only the OAuth token request and the MCP client's error handling use httpx.
             assert path.name in {"oauth.py", "mcp_client.py"}, path.name
 

@@ -29,7 +29,9 @@ from typing import Any, Final, Literal
 from services.agent.config import get_agent_settings
 from services.agent.state import SOURCE_OF_NODE
 
-RunStatus = Literal["running", "completed", "failed"]
+# `interrupted`: the user stopped a streamed run (Real-Time Systems Part 2). It is
+# not a failure, and it is never resumed.
+RunStatus = Literal["running", "completed", "failed", "interrupted"]
 EventKind = Literal["node", "edge"]
 EventStatus = Literal["ok", "error"]
 
@@ -39,7 +41,8 @@ CREATE TABLE IF NOT EXISTS {name} (
     user_id         TEXT,
     graph_version   TEXT NOT NULL,
     question        TEXT NOT NULL,
-    status          TEXT NOT NULL CHECK (status IN ('running', 'completed', 'failed')),
+    status          TEXT NOT NULL CHECK
+                        (status IN ('running', 'completed', 'failed', 'interrupted')),
     outcome         TEXT CHECK (outcome IN
                         ('answered', 'no_information', 'rejected', 'memory_reply')),
     answer          TEXT,
@@ -59,11 +62,10 @@ CREATE INDEX IF NOT EXISTS agent_runs_user_id_idx ON agent_runs (user_id, starte
 CREATE INDEX IF NOT EXISTS agent_runs_conversation_idx ON agent_runs (conversation_id, started_at);
 """
 
-# The columns of `agent_runs` before MEM-092 (no `conversation_id`, no `memory_reply`).
-_PRE_MEMORY_COLUMNS: Final = (
-    "run_id, user_id, graph_version, question, status, outcome, answer, attempts, "
-    "started_at, finished_at, error_node, error_type, error_message"
-)
+# What the current `agent_runs` definition has that older ones lack: the MEM-092
+# outcome `memory_reply` and the Part 2 status `interrupted`. A table without
+# either is rebuilt.
+_CURRENT_MARKERS: Final = ("'memory_reply'", "'interrupted'")
 
 SCHEMA: Final = (
     RUNS_TABLE.format(name="agent_runs")
@@ -89,22 +91,25 @@ CREATE TABLE IF NOT EXISTS agent_run_events (
 
 
 def _migrate_runs_table(connection: sqlite3.Connection) -> None:
-    """Bring an `agent_runs` table from before MEM-092 up to date, keeping every row.
+    """Bring an older `agent_runs` table up to date, keeping every row.
 
     SQLite cannot change a CHECK constraint in place, so the table is rebuilt:
-    created under a new name, filled, swapped. `agent_run_events` refers to it
-    by name, so its rows stay attached.
+    created under a new name, filled with every column the old table has (one
+    from before MEM-092 has no `conversation_id`), swapped. `agent_run_events`
+    refers to it by name, so its rows stay attached.
     """
     row = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_runs'"
     ).fetchone()
-    if row is None or "memory_reply" in row[0]:
+    if row is None or all(marker in row[0] for marker in _CURRENT_MARKERS):
         return
+    columns = ", ".join(
+        info[1] for info in connection.execute("PRAGMA table_info(agent_runs)").fetchall()
+    )
     connection.executescript(
         "DROP TABLE IF EXISTS agent_runs_migrating;"
         + RUNS_TABLE.format(name="agent_runs_migrating")
-        + f"INSERT INTO agent_runs_migrating ({_PRE_MEMORY_COLUMNS}) "
-        f"SELECT {_PRE_MEMORY_COLUMNS} FROM agent_runs;"
+        + f"INSERT INTO agent_runs_migrating ({columns}) SELECT {columns} FROM agent_runs;"
         "DROP TABLE agent_runs;"
         "ALTER TABLE agent_runs_migrating RENAME TO agent_runs;"
     )

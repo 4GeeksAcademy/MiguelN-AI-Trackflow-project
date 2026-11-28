@@ -19,6 +19,13 @@ conversation, or continues one of the caller's own, and loads its pending
 memory proposal (if any) into the graph's input, so the message is evaluated
 against it before anything else. The LangGraph thread stays the run: a
 conversation shares only its memory proposals, kept in the memory store.
+
+Streamed runs (Real-Time Systems Part 2): with a `streaming.GenerationControl`,
+`run_agent()` forwards the answer's tokens - the generation node writes them to
+the `custom` stream mode - to `control.on_token` as they are generated, and
+checks the control at every event. A run the user interrupts stops at its next
+token or step boundary, is recorded as `interrupted` (never resumed), and raises
+`GenerationCancelled`. Without a control, a run is exactly what it was.
 """
 
 import logging
@@ -33,11 +40,13 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StreamMode
 
 from data.process.knowledge_base import KnowledgeBaseError
+from services.agent import streaming
 from services.agent.errors import (
     AgentContractError,
     AgentRunError,
     AgentRunNotFound,
     AgentRunNotResumable,
+    GenerationCancelled,
 )
 from services.agent.graph import NODE_READS, get_agent_graph, graph_fingerprint
 from services.agent.memory import store as memory_store
@@ -122,6 +131,7 @@ class _TraceRecorder:
         self._pending_edges: list[tuple[str, dict[str, Any]]] = []
         self.running_node: str | None = None
         self.failed_node: str | None = None
+        self.last_node: str | None = None
         self.final_state: dict[str, Any] = {}
 
     def handle(self, mode: str, event: Any) -> None:
@@ -177,6 +187,7 @@ class _TraceRecorder:
                 **common,
             )
         self.running_node = None
+        self.last_node = event["name"]
         self.flush_edges()
 
     def flush_edges(self) -> None:
@@ -200,14 +211,35 @@ def _execute(
     run_id: str,
     attempt: int,
     graph_input: dict[str, Any] | None,
+    control: streaming.GenerationControl | None = None,
 ) -> AgentResult:
     config: RunnableConfig = {"configurable": {"thread_id": run_id}}
     recorder = _TraceRecorder(store, run_id, attempt)
     try:
-        for mode, event in graph.stream(graph_input, config, stream_mode=STREAM_MODES):
-            recorder.handle(mode, event)
+        with streaming.activate(control):
+            for mode, event in graph.stream(graph_input, config, stream_mode=STREAM_MODES):
+                recorder.handle(mode, event)
+                if control is not None:
+                    # Stop here if the user interrupted; only then hand the token on,
+                    # so nothing generated after the interruption reaches the caller.
+                    control.checkpoint(mode, event)
+                    token = streaming.token_of(mode, event)
+                    if token is not None:
+                        control.emit(token)
     except Exception as error:
         recorder.flush_edges()
+        if control is not None and control.cancelled:
+            # Whichever side noticed first - the model stream or this loop - the
+            # run was stopped on purpose: interrupted, not failed.
+            node = recorder.running_node or recorder.last_node or "graph"
+            store.finish_run(
+                run_id,
+                status="interrupted",
+                error_node=node,
+                error_type=GenerationCancelled.__name__,
+            )
+            logger.info("Agent run %s interrupted at %s", run_id, node)
+            raise GenerationCancelled(run_id=run_id, node=node) from error
         node = recorder.failed_node or recorder.running_node or "graph"
         store.finish_run(
             run_id,
@@ -243,8 +275,13 @@ def run_agent(
     conversation_id: str | None = None,
     graph: CompiledStateGraph | None = None,
     store: TraceStore | None = None,
+    control: streaming.GenerationControl | None = None,
 ) -> AgentResult:
     """Run the graph on one message of a conversation. Raises AgentRunError if a node fails.
+
+    With `control`, the run is streamed: the answer's tokens go to
+    `control.on_token` as they are generated, and `control.try_cancel()` stops
+    it (GenerationCancelled) until it reaches its commit point.
 
     Without `conversation_id` a new conversation starts; with one, it must be
     the caller's own (`ConversationNotFound` otherwise, before anything runs).
@@ -258,6 +295,8 @@ def run_agent(
     conversation_id = memory.ensure_conversation(conversation_id, user_id)
     pending = memory.pending_proposal(conversation_id)
     run_id = str(uuid.uuid4())
+    if control is not None:
+        control.run_id = run_id
     store.start_run(
         run_id,
         question=question,
@@ -273,7 +312,7 @@ def run_agent(
     }
     if pending is not None:
         graph_input["pending_proposal"] = pending.to_state()
-    return _execute(graph, store, run_id, attempt=1, graph_input=graph_input)
+    return _execute(graph, store, run_id, attempt=1, graph_input=graph_input, control=control)
 
 
 def resume_run(
@@ -304,6 +343,10 @@ def resume_run(
         )
     if run.status == "running":
         raise AgentRunNotResumable(f"Run {run_id} is still marked running")
+    if run.status == "interrupted":
+        raise AgentRunNotResumable(
+            f"Run {run_id} was interrupted by its user; their next message started a new run"
+        )
     if run.graph_version != graph_fingerprint():
         raise AgentRunNotResumable(
             f"Run {run_id} was recorded by graph version {run.graph_version}, "

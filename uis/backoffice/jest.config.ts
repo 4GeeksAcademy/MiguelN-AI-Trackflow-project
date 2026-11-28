@@ -27,6 +27,7 @@ const config: Config = {
     "lib/friendly-error.ts",
     "lib/inventory.ts",
     "lib/knowledge.ts",
+    "lib/agent-chat.ts",
     "services/auth-service.ts",
   ],
 };
