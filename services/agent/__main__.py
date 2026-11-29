@@ -157,6 +157,8 @@ def _print_trace(trace: RunTrace) -> None:
         )
     if trace.status == "failed":
         print(f"Failed at: {trace.error_node} ({trace.error_type})")
+    elif trace.status == "interrupted":
+        print(f"Interrupted by the user at: {trace.error_node}")
     if trace.answer:
         print(f"Answer: {trace.answer}")
 

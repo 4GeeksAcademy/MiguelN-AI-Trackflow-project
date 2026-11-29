@@ -29,7 +29,9 @@ from typing import Any, Final, Literal
 from services.agent.config import get_agent_settings
 from services.agent.state import SOURCE_OF_NODE
 
-RunStatus = Literal["running", "completed", "failed"]
+# `interrupted`: the user stopped a streamed run (Real-Time Systems Part 2). It is
+# not a failure, and it is never resumed.
+RunStatus = Literal["running", "completed", "failed", "interrupted"]
 EventKind = Literal["node", "edge"]
 EventStatus = Literal["ok", "error"]
 
@@ -39,7 +41,8 @@ CREATE TABLE IF NOT EXISTS {name} (
     user_id         TEXT,
     graph_version   TEXT NOT NULL,
     question        TEXT NOT NULL,
-    status          TEXT NOT NULL CHECK (status IN ('running', 'completed', 'failed')),
+    status          TEXT NOT NULL CHECK
+                        (status IN ('running', 'completed', 'failed', 'interrupted')),
     outcome         TEXT CHECK (outcome IN
                         ('answered', 'no_information', 'rejected', 'memory_reply', 'refused')),
     answer          TEXT,
@@ -58,6 +61,11 @@ CREATE INDEX IF NOT EXISTS agent_runs_started_at_idx ON agent_runs (started_at D
 CREATE INDEX IF NOT EXISTS agent_runs_user_id_idx ON agent_runs (user_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS agent_runs_conversation_idx ON agent_runs (conversation_id, started_at);
 """
+
+# What the current `agent_runs` definition has that older ones lack: the MEM-092
+# outcome `memory_reply`, the SEC-114 outcome `refused` and the Real-Time Systems
+# Part 2 status `interrupted`. A table missing any of them is rebuilt.
+_CURRENT_MARKERS: Final = ("'memory_reply'", "'refused'", "'interrupted'")
 
 # Every column of `agent_runs`, in the order of RUNS_TABLE.
 _RUN_COLUMNS: Final = (
@@ -126,15 +134,16 @@ def _migrate_runs_table(connection: sqlite3.Connection) -> None:
     """Bring an older `agent_runs` table up to date, keeping every row.
 
     Before MEM-092 it had no `conversation_id` and no `memory_reply` outcome;
-    before SEC-114, no `refused` outcome. SQLite cannot change a CHECK
-    constraint in place, so the table is rebuilt: created under a new name,
-    filled with the columns it had, swapped. `agent_run_events` and
-    `guardrail_events` refer to it by name, so their rows stay attached.
+    before SEC-114, no `refused` outcome; before Real-Time Systems Part 2, no
+    `interrupted` status. SQLite cannot change a CHECK constraint in place, so
+    the table is rebuilt: created under a new name, filled with the columns it
+    had, swapped. `agent_run_events` and `guardrail_events` refer to it by name,
+    so their rows stay attached.
     """
     row = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_runs'"
     ).fetchone()
-    if row is None or "'refused'" in row[0]:
+    if row is None or all(marker in row[0] for marker in _CURRENT_MARKERS):
         return
     present = {info[1] for info in connection.execute("PRAGMA table_info(agent_runs)")}
     columns = ", ".join(column for column in _RUN_COLUMNS if column in present)

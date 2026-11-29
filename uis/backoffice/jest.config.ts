@@ -31,6 +31,7 @@ const config: Config = {
     "lib/rfp-live.ts",
     "lib/live-stream.ts",
     "lib/operations-live.ts",
+    "lib/agent-chat.ts",
     "services/auth-service.ts",
   ],
 };

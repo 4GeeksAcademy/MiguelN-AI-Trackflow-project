@@ -14,6 +14,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from services.agent import graph as agent_graph
+from services.agent.chat.hub import ChatHubs
+from services.agent.chat.store import get_chat_store
 from services.agent.router import router as agent_router
 from services.agent.tracing import get_trace_store
 from services.auth.router import router as auth_router
@@ -76,8 +78,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         # stops startup here (AgentGraphBuildError) instead of failing a query.
         agent_graph.get_agent_graph()
         get_trace_store()
+        # The streamed chat's sessions, and the hubs that run its generations.
+        _app.state.chat_hubs = ChatHubs(get_chat_store())
         yield
     finally:
+        # Stop the answers still being generated before the graph's store closes.
+        hubs = getattr(_app.state, "chat_hubs", None)
+        if hubs is not None:
+            await hubs.shutdown()
+            _app.state.chat_hubs = None
         await operations_lifecycle.stop()
         notifications.close_hub()
         agent_graph.close_agent_graph()

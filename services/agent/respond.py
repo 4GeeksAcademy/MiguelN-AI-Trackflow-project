@@ -44,14 +44,17 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from typing import Any, Final, Literal
 
+import httpx
 from openai import OpenAIError
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolParam
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from data.pipelines import rag
 from data.process.knowledge_base import KnowledgeBaseError
+from services.agent import streaming
 from services.agent.guardrails import isolation
 from services.agent.guardrails.output_guard import GUARD_CANARY
 from services.agent.guardrails.scope import scope_prompt
@@ -317,29 +320,137 @@ def generate_response(
     `session_notes` are the harness's SESSION lines for this message. Raises
     KnowledgeBaseError when the model cannot be reached or gives no answer at
     all (retryable, as for `rag.generate_answer`).
+
+    When the run is streamed (`streaming.active_control()`), the same request
+    is sent as a stream: the answer is written to the run's stream as it is
+    generated, and an interruption closes the stream and raises
+    GenerationCancelled. The prompt, the tool, the parsing and the result are
+    the same either way.
     """
     # Through `rag`, like `rag.generate_answer`: one place to point the agent at a model.
     model, _, _ = rag.get_rag_settings().generation_endpoint()
-    try:
-        completion = rag._generation_client().chat.completions.create(
-            model=model,
-            messages=build_messages(
-                question,
-                passages,
-                memories=memories or [],
-                user_update=user_update,
-                session_notes=session_notes,
-            ),
-            tools=tool_definitions(),
-            tool_choice="required",
-            temperature=rag.GENERATION_TEMPERATURE,
-        )
-    except OpenAIError as error:
-        logger.error("Generation request failed: %s", type(error).__name__)
-        raise KnowledgeBaseError("The generation model could not be reached") from error
-    if not completion.choices:
-        raise KnowledgeBaseError("The generation model returned an empty answer")
-    response = _parse(completion.choices[0].message)
+    request: dict[str, Any] = {
+        "model": model,
+        "messages": build_messages(
+            question,
+            passages,
+            memories=memories or [],
+            user_update=user_update,
+            session_notes=session_notes,
+        ),
+        "tools": tool_definitions(),
+        "tool_choice": "required",
+        "temperature": rag.GENERATION_TEMPERATURE,
+    }
+    control = streaming.active_control()
+    if control is None:
+        message = _complete(request)
+    else:
+        message = _complete_streamed(request, control)
+    response = _parse(message)
     if not response.answer:
         raise KnowledgeBaseError("The generation model returned an empty answer")
     return response
+
+
+def _unreachable(error: Exception) -> KnowledgeBaseError:
+    logger.error("Generation request failed: %s", type(error).__name__)
+    return KnowledgeBaseError("The generation model could not be reached")
+
+
+def _complete(request: dict[str, Any]) -> Any:
+    """The one-shot call: the whole reply at once."""
+    try:
+        completion = rag._generation_client().chat.completions.create(**request)
+    except OpenAIError as error:
+        raise _unreachable(error) from error
+    if not completion.choices:
+        raise KnowledgeBaseError("The generation model returned an empty answer")
+    return completion.choices[0].message
+
+
+def _complete_streamed(request: dict[str, Any], control: streaming.GenerationControl) -> Any:
+    """The same call as a stream: the answer goes out as it is generated.
+
+    The `respond` call's arguments arrive as JSON text in pieces; the `answer`
+    field is decoded from them as they come (`JsonStringFieldStream`) and
+    emitted. The control is checked on every chunk: once it is cancelled the
+    HTTP stream is closed, which stops the provider generating, and
+    GenerationCancelled is raised. At the end the pieces are put back together
+    into the message `_parse` reads, exactly as the one-shot call returns it.
+    """
+    try:
+        stream = rag._generation_client().chat.completions.create(**request, stream=True)
+    except OpenAIError as error:
+        raise _unreachable(error) from error
+    content: list[str] = []
+    # Tool calls by their index: name and argument pieces.
+    calls: dict[int, dict[str, Any]] = {}
+    answer = streaming.JsonStringFieldStream("answer")
+    answered = False  # whether any non-blank answer text has gone out yet
+    saw_choice = False
+    try:
+        for chunk in stream:
+            control.raise_if_cancelled()
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                continue
+            saw_choice = True
+            delta = getattr(choices[0], "delta", None)
+            if delta is None:
+                continue
+            if getattr(delta, "content", None):
+                content.append(delta.content)
+            for call in getattr(delta, "tool_calls", None) or []:
+                entry = calls.setdefault(call.index, {"name": "", "arguments": [], "fed": 0})
+                function = getattr(call, "function", None)
+                if function is not None and getattr(function, "name", None):
+                    entry["name"] += function.name
+                if function is not None and getattr(function, "arguments", None):
+                    entry["arguments"].append(function.arguments)
+            text = _new_answer_text(calls, answer)
+            if not answered:
+                text = text.lstrip()
+                answered = bool(text)
+            if text:
+                streaming.emit_token(text)
+            if answer.done:
+                # The user has the whole answer; what the model still writes is its
+                # memory self-evaluation. A message sent now is the next turn, not an
+                # interruption, so the run is let finish.
+                control.commit()
+        control.raise_if_cancelled()
+    except OpenAIError as error:
+        raise _unreachable(error) from error
+    except httpx.HTTPError as error:  # a dropped connection mid-stream is not wrapped
+        raise _unreachable(error) from error
+    finally:
+        stream.close()
+    if not saw_choice:
+        raise KnowledgeBaseError("The generation model returned an empty answer")
+    return SimpleNamespace(
+        content="".join(content) or None,
+        tool_calls=[
+            SimpleNamespace(
+                function=SimpleNamespace(name=entry["name"], arguments="".join(entry["arguments"]))
+            )
+            for _, entry in sorted(calls.items())
+        ],
+    )
+
+
+def _new_answer_text(
+    calls: dict[int, dict[str, Any]], answer: streaming.JsonStringFieldStream
+) -> str:
+    """Feed the first `respond` call's new argument pieces to the answer decoder.
+
+    The first call named `respond` is the one `_parse` reads, so it is the one
+    streamed; its name may arrive after its first pieces, which are fed then.
+    """
+    for _, entry in sorted(calls.items()):
+        if entry["name"] != RESPOND_TOOL:
+            continue
+        pieces = entry["arguments"][entry["fed"] :]
+        entry["fed"] = len(entry["arguments"])
+        return answer.feed("".join(pieces))
+    return ""

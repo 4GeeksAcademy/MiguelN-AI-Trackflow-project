@@ -23,6 +23,10 @@ many times each guardrail was triggered) - is a 403 for a customer.
 Coexists with `POST /knowledge/query`, which stays as it was. Both require a
 bearer token: every question costs model calls, and questions may carry
 client details.
+
+`/agent/chat` (`chat/router.py`, included below) reaches the same
+`runner.run_agent()` over a WebSocket: the answer streamed token by token, and
+interruptible mid-response.
 """
 
 import logging
@@ -32,6 +36,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, status
 
 from services.agent import runner
+from services.agent.chat.router import router as chat_router
 from services.agent.errors import AgentRunError
 from services.agent.guardrails.session import Session, audience_for_role
 from services.agent.memory.store import ConversationNotFound, get_memory_store
@@ -142,3 +147,8 @@ def get_agent_run(run_id: UUID, user: CurrentUser) -> AgentRunTrace:
     if trace is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, RUN_NOT_FOUND)
     return AgentRunTrace.from_trace(trace)
+
+
+# The same agent, streamed token by token over a WebSocket, interruptible
+# (Real-Time Systems Part 2): `/agent/chat/...`.
+router.include_router(chat_router)

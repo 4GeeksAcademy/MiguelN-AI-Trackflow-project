@@ -54,3 +54,19 @@ class AgentRunError(RuntimeError):
             f"The knowledge agent could not complete the request: the '{self.node}' step "
             "failed unexpectedly."
         )
+
+
+class GenerationCancelled(RuntimeError):
+    """The user interrupted the run: it was stopped on purpose, not failed.
+
+    Raised inside the run by `streaming.GenerationControl` (the model stream
+    sees it on its next chunk, the runner at the next step boundary), and
+    re-raised by the runner with the run's id and the node it stopped at. An
+    interrupted run is never resumed: the user's next message is a new run.
+    """
+
+    def __init__(self, *, run_id: str | None = None, node: str | None = None) -> None:
+        self.run_id = run_id
+        self.node = node
+        where = f" at node '{node}'" if node else ""
+        super().__init__(f"Agent run {run_id or '(unstarted)'} was interrupted{where}")

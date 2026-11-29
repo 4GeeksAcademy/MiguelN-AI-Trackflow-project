@@ -8,9 +8,9 @@ const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
   // Leadership's destination: the weekly KPIs, read from the reporting pipeline.
   { href: "/reporting", label: "Weekly report" },
-  // The commercial team's assistant: questions about SLAs, returns, carriers
-  // and storage pricing, answered from the indexed policies.
-  { href: "/knowledge", label: "Knowledge assistant" },
+  // The support assistant: a live, interruptible conversation with the
+  // first-line CX agent (policies, tickets, stock), streamed over a WebSocket.
+  { href: "/knowledge", label: "Support assistant" },
   // Sales uploads client RFPs and reads what each department needs (Milestone 9).
   { href: "/rfp", label: "RFP intake" },
   // Operational inactivity alerts: expected activity that did not happen (Milestone 10).
