@@ -19,6 +19,7 @@ from typing import Any
 
 from data.pipelines import rag
 from services.agent import planner
+from services.agent.guardrails import isolation
 from services.agent.tools import mcp_lookups
 
 WAIT_SECONDS = 10.0
@@ -120,12 +121,22 @@ class FakeStreamingModel:
             return self._streams.pop(0)
 
     def questions(self) -> list[str]:
-        """The QUESTION block of each request, in order."""
+        """The QUESTION block of each request, in order, without the harness's
+        `<<untrusted kind=customer_message>>` envelope around it (SEC-114)."""
         with self._lock:
             requests = list(self.requests)
         return [
-            request["messages"][-1]["content"].rsplit("QUESTION\n", 1)[-1] for request in requests
+            _unwrap(request["messages"][-1]["content"].rsplit("QUESTION\n", 1)[-1])
+            for request in requests
         ]
+
+
+def _unwrap(block: str) -> str:
+    """The text inside an `isolation.envelope`, or `block` itself if it has none."""
+    lines = block.strip().split("\n")
+    if len(lines) >= 2 and lines[0].startswith(isolation.OPEN) and lines[-1] == isolation.CLOSE:
+        return "\n".join(lines[1:-1])
+    return block
 
 
 def install_streaming_fakes(monkeypatch, fake: Any, model: FakeStreamingModel) -> None:

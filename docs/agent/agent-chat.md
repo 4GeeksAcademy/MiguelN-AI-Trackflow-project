@@ -113,6 +113,11 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
   2. **Authentication.** The socket is authenticated with **the same JWT and the same check as the REST API** (`services/auth/dependencies.py::user_from_token`, the body of `get_current_user`). The token comes in an `authenticate` first frame within 5 s, or as `?token=`. The UI always uses the first frame, because a URL ends up in access logs (uvicorn logs WebSocket paths with their query string). Failure closes the socket 4401 (4403 for a disabled account) **before any chat event**.
   3. **Session check.** An unknown session, or another user's to a non-admin, closes the socket 4404.
   4. **Token expiry.** When the token's `exp` passes, the socket is closed 4401.
+- **Agent session (SEC-114, since 2026-11-29).** Every turn runs in its owner's agent session, built from the account's role exactly as `POST /agent/query` builds it (`services/agent/chat/router.py::_agent_session`, mirroring `services/agent/router.py::session_of`):
+  - admin and manager accounts are **staff**: every source (knowledge base, incident manager, inventory), no order-ownership check;
+  - every other account is a **customer**: the knowledge base only (ticket and stock lookups are dropped from the plan), only the orders linked to their email (anyone else's is refused before any model call), carrier and incident team memories only, and no memory proposals.
+  - The restrictions are the harness's own, applied inside the graph; the chat only passes the session. A customer still gets the answer token by token, can interrupt it, and can reconnect.
+  - An admin observing a customer's session does not change it: the turn is the owner's.
 
 ## Reconnecting without losing the thread
 

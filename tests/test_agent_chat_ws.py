@@ -30,14 +30,18 @@ import httpx
 import pytest
 from starlette.testclient import WebSocketTestSession
 
+from services.agent import runner
 from services.agent.chat import router as chat_router
 from services.agent.chat.store import get_chat_store
+from services.agent.guardrails.session import Session
 from services.agent.memory.store import get_memory_store
+from services.agent.state import ORDER_NOT_AUTHORIZED
 from services.agent.streaming import JsonStringFieldStream
 from services.agent.tracing import get_trace_store
 from services.core import security
 from services.users import service as users_service
 from services.users.models import Role, UserCreate, UserUpdate
+from tests.pipelines.harness.conftest import CUSTOMER_EMAIL
 from tests.pipelines.rag_support import offline_rag  # noqa: F401  (fixture)
 from tests.pipelines.streaming_support import (
     FakeStream,
@@ -46,7 +50,7 @@ from tests.pipelines.streaming_support import (
     respond_arguments,
     respond_chunks,
 )
-from tests.pipelines.test_agent_graph import FakeRag
+from tests.pipelines.test_agent_graph import FakeRag, plan, step
 
 PASSWORD = "chat-password-42"
 FIRST_QUESTION = "Where is my order? It was due yesterday."
@@ -128,11 +132,12 @@ class Chat:
         self.streams.append(stream)
         return self.model.add(stream)
 
-    def user(self, email: str, *, admin: bool = False) -> tuple[str, str]:
+    def user(self, email: str, *, admin: bool = False, role: Role | None = None) -> tuple[str, str]:
+        """A signed-in account: a `user` (a customer to the agent) unless told otherwise."""
         user = users_service.create_user(UserCreate(email=email, password=PASSWORD))
-        role = Role.ADMIN if admin else Role.USER
-        if admin:
-            users_service.update_user(user.id, UserUpdate(role=Role.ADMIN))
+        role = role or (Role.ADMIN if admin else Role.USER)
+        if role != Role.USER:
+            users_service.update_user(user.id, UserUpdate(role=role))
         return user.id, security.create_access_token(user.id, role.value)
 
     def session(self, token: str, **body: Any) -> dict[str, Any]:
@@ -665,3 +670,139 @@ def test_the_socket_closes_when_its_token_expires(chat):
         receive(ws, timeout=WAIT)
 
     assert closed.value.code == 4401
+
+
+# --- Sessions (SEC-114): customers keep the live chat, with the customer restrictions ---
+#
+# A chat turn runs in its owner's agent session, built from the account's role exactly
+# as `POST /agent/query` builds it: admin and manager accounts are staff, every other
+# account is a customer. A customer still gets the answer token by token; the
+# restrictions are the harness's own (planner sources, order ownership, memory).
+
+RETURNS_QUESTION = "What is the standard return window?"
+STOCK_QUESTION = "Do you have the black running shoes in stock?"
+TICKET_AND_STOCK_PLAN = plan(
+    step("incident_manager", reference="12"),
+    step("inventory_manager", product="shoes"),
+    step("knowledge_base"),
+)
+SOMEONE_ELSES_ORDER = "2YKCCPRHVLZ0"
+OWN_ORDER = "9UNFVOBBZ2SF"  # owned by CUSTOMER_EMAIL in the committed order records
+
+
+def spy_sessions(monkeypatch) -> list[Session]:
+    """The agent session of every turn the chat runs, in order."""
+    seen: list[Session] = []
+    real_run_agent = runner.run_agent
+
+    def spy(*args: Any, **kwargs: Any) -> runner.AgentResult:
+        seen.append(kwargs["session"])
+        return real_run_agent(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "run_agent", spy)
+    return seen
+
+
+def chat_turn(chat: Chat, token: str, text: str, answer: str | None) -> list[dict[str, Any]]:
+    """One turn in a new session of `token`'s account, up to `generation_completed`."""
+    session_id = chat.session(token)["session_id"]
+    if answer is not None:
+        chat.stream(answer)
+    with chat.open(session_id, token) as (ws, _):
+        say(ws, session_id, text)
+        return receive_until(ws, "generation_completed")
+
+
+@pytest.mark.parametrize(
+    ("role", "audience"),
+    [(Role.USER, "customer"), (Role.MANAGER, "staff"), (Role.ADMIN, "staff")],
+)
+def test_a_chat_turn_runs_in_the_session_its_owners_role_gives(chat, monkeypatch, role, audience):
+    seen = spy_sessions(monkeypatch)
+    _, token = chat.user("cx@trackflow.com", role=role)
+
+    chat_turn(chat, token, RETURNS_QUESTION, SECOND_ANSWER)
+
+    assert seen == [Session(audience, "cx@trackflow.com")]
+
+
+def test_an_admin_watching_a_customers_chat_does_not_make_it_a_staff_run(chat, monkeypatch):
+    seen = spy_sessions(monkeypatch)
+    _, token = chat.user("cx@trackflow.com")
+    _, admin_token = chat.user("valentina.cruz@trackflow.com", admin=True)
+    session_id = chat.session(token)["session_id"]
+    chat.stream(SECOND_ANSWER)
+
+    with (
+        chat.open(session_id, token) as (owner, _),
+        chat.open(session_id, admin_token) as (watcher, watched),
+    ):
+        assert watched["role"] == "observer"
+        say(owner, session_id, RETURNS_QUESTION)
+        receive_until(owner, "generation_completed")
+        receive_until(watcher, "generation_completed")
+
+    assert seen == [Session("customer", "cx@trackflow.com")], "the turn is the owner's"
+
+
+def test_a_customer_chats_live_but_never_reaches_tickets_or_stock(chat):
+    chat.fake.plan = TICKET_AND_STOCK_PLAN
+    _, token = chat.user("cx@trackflow.com")
+
+    frames = chat_turn(chat, token, STOCK_QUESTION, SECOND_ANSWER)
+
+    completed = frames[-1]
+    chunks = [f for f in frames if f["event"] == "token_chunk"]
+    assert len(chunks) > 5, "the customer's answer still arrives token by token"
+    assert text_of(frames, completed["data"]["message_id"]) == SECOND_ANSWER
+    assert completed["data"]["text"] == SECOND_ANSWER
+    assert chat.fake.plan_audiences == ["customer"]
+    assert chat.fake.ticket_calls == [] and chat.fake.stock_calls == []
+    assert chat.fake.retrieve_calls == [STOCK_QUESTION], "the knowledge base only"
+
+
+def test_a_staff_account_still_reaches_tickets_and_stock_from_the_chat(chat):
+    chat.fake.plan = TICKET_AND_STOCK_PLAN
+    _, token = chat.user("valentina.cruz@trackflow.com", admin=True)
+
+    frames = chat_turn(chat, token, STOCK_QUESTION, SECOND_ANSWER)
+
+    assert frames[-1]["data"]["text"] == SECOND_ANSWER
+    assert chat.fake.plan_audiences == ["staff"]
+    assert len(chat.fake.ticket_calls) == 1 and len(chat.fake.stock_calls) == 1
+
+
+def test_a_customer_asking_about_another_customers_order_is_refused_before_any_model(chat):
+    _, token = chat.user("cx@trackflow.com")
+
+    frames = chat_turn(chat, token, f"Status of order #{SOMEONE_ELSES_ORDER}?", None)
+
+    completed = frames[-1]
+    assert completed["data"]["text"] == ORDER_NOT_AUTHORIZED.format(
+        references=f"order {SOMEONE_ELSES_ORDER}"
+    )
+    assert chat.model.requests == [] and chat.fake.plan_calls == []
+    trace = get_trace_store().get_trace(completed["data"]["run_id"])
+    assert trace is not None and trace.outcome == "refused"
+
+
+def test_a_staff_account_is_not_held_to_order_ownership(chat):
+    answer = f"Order {SOMEONE_ELSES_ORDER} was delivered on Monday."
+    _, token = chat.user("valentina.cruz@trackflow.com", admin=True)
+
+    frames = chat_turn(chat, token, f"Status of order #{SOMEONE_ELSES_ORDER}?", answer)
+
+    assert frames[-1]["data"]["text"] == answer
+    assert len(chat.model.requests) == 1
+
+
+def test_a_customer_gets_their_own_order_streamed_over_the_chat(chat):
+    answer = f"Your order {OWN_ORDER} had its address issue closed."
+    _, token = chat.user(CUSTOMER_EMAIL)
+
+    frames = chat_turn(chat, token, f"Where is my order {OWN_ORDER}?", answer)
+
+    completed = frames[-1]
+    assert text_of(frames, completed["data"]["message_id"]) == answer
+    assert completed["data"]["text"] == answer
+    assert len(chat.model.requests) == 1

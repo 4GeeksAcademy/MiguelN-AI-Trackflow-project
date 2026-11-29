@@ -48,6 +48,7 @@ from services.agent.chat.models import (
     parse_inbound,
 )
 from services.agent.chat.store import ChatSession, get_chat_store
+from services.agent.guardrails.session import Session, audience_for_role
 from services.agent.memory.store import get_memory_store
 from services.auth.dependencies import CurrentUser, is_admin, user_from_token
 from services.core.security import decode_access_token
@@ -163,6 +164,14 @@ async def _authenticate(websocket: WebSocket, token: str | None) -> tuple[UserIn
     return user, float(expires) if isinstance(expires, (int, float)) else None
 
 
+def _agent_session(user: UserInDB) -> Session:
+    """The agent session a participant's messages run in: staff for admin and manager
+    accounts, customer for every other role (SEC-114). Built exactly as
+    `services.agent.router.session_of` builds it for `POST /agent/query`; that module
+    includes this router, so it cannot be imported here."""
+    return Session(audience=audience_for_role(user.role), email=user.email)
+
+
 def _authorize(session_id: str, user: UserInDB) -> tuple[ChatSession, SubscriberRole]:
     session = get_chat_store().get_session(session_id)
     if session is not None:
@@ -196,7 +205,7 @@ async def chat_socket(websocket: WebSocket) -> None:
         await websocket.send_json(snapshot)
         writer = asyncio.create_task(_write(websocket, subscription))
         reader = asyncio.create_task(
-            _read(websocket, hub, subscription, session_id, role, expires_at)
+            _read(websocket, hub, subscription, session_id, role, expires_at, _agent_session(user))
         )
         tasks = [writer, reader, asyncio.create_task(_expire(subscription, expires_at))]
         # The connection ends when either side does: the client left, or the
@@ -237,6 +246,7 @@ async def _read(
     session_id: str,
     role: SubscriberRole,
     expires_at: float | None,
+    agent_session: Session,
 ) -> None:
     """What the client sends. Errors go back to this connection only."""
     while True:
@@ -276,7 +286,7 @@ async def _read(
         # A new message while the agent answers interrupts it, like an explicit
         # interrupt_requested; an interrupt without new_input only stops it.
         text = frame.data.text if isinstance(frame, UserMessageFrame) else frame.data.new_input
-        if await hub.send(text) == SESSION_CLOSED:
+        if await hub.send(text, agent_session) == SESSION_CLOSED:
             subscription.offer(
                 error_event(SESSION_CLOSED, "This conversation is closed. Start a new one.")
             )

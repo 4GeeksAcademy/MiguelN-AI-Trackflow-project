@@ -48,6 +48,7 @@ from services.agent.chat.models import (
 )
 from services.agent.chat.store import ChatSession, ChatStore
 from services.agent.errors import AgentRunError, GenerationCancelled
+from services.agent.guardrails.session import Session
 from services.agent.streaming import GenerationControl
 
 logger = logging.getLogger("api.agent.chat")
@@ -69,6 +70,8 @@ class Generation:
     message_id: str
     question: str
     control: GenerationControl
+    # The owner's agent session (SEC-114): staff or customer, by their account's role.
+    agent_session: Session
     parts: list[str] = field(default_factory=list)
     sequence: int = 0
     status: MessageStatus = "streaming"
@@ -156,19 +159,20 @@ class SessionHub:
 
     # --- Input -----------------------------------------------------------------------
 
-    async def send(self, text: str) -> str | None:
+    async def send(self, text: str, agent_session: Session) -> str | None:
         """A `user_message` or an `interrupt_requested`: they meet here.
 
         A generation still running is stopped first - a new message while the
         agent answers is an interruption - then `text`, if any, starts the next
-        turn. Returns an error code, or None.
+        turn, run in `agent_session`: the owner's, staff or customer by role,
+        exactly as `POST /agent/query` runs it. Returns an error code, or None.
         """
         async with self._lock:
             if self._status == "closed":
                 return SESSION_CLOSED
             await self._stop_current()
             if text:
-                self._start_turn(text)
+                self._start_turn(text, agent_session)
         return None
 
     async def close(self) -> None:
@@ -188,7 +192,7 @@ class SessionHub:
             # the new message is the next turn.
             await generation.done.wait()
 
-    def _start_turn(self, text: str) -> None:
+    def _start_turn(self, text: str, agent_session: Session) -> None:
         user_message = self._store.add_user_message(self.session_id, text)
         self._publish(
             "user_message",
@@ -200,7 +204,7 @@ class SessionHub:
             self.session_id, in_reply_to=user_message.message_id
         )
         self._set_status("active")
-        generation = Generation(reply.message_id, text, GenerationControl())
+        generation = Generation(reply.message_id, text, GenerationControl(), agent_session)
         generation.control.on_token = partial(self._token_from_worker, generation)
         self.current = generation
         future = self._loop.run_in_executor(self._executor, self._run, generation)
@@ -216,6 +220,7 @@ class SessionHub:
             generation.question,
             user_id=self.owner_id,
             conversation_id=self.session_id,
+            session=generation.agent_session,
             control=generation.control,
         )
 

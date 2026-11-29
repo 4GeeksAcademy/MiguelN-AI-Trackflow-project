@@ -412,10 +412,10 @@ def test_a_run_interrupted_while_planning_never_reaches_the_model(monkeypatch, f
     go_on = threading.Event()
     choose = fake.choose_sources
 
-    def slow_planner(question: str) -> dict[str, Any]:
+    def slow_planner(question: str, *, audience: str = "staff") -> dict[str, Any]:
         planning.set()
         go_on.wait(5)
-        return choose(question)
+        return choose(question, audience=audience)
 
     monkeypatch.setattr("services.agent.planner.choose_sources", slow_planner)
     control = GenerationControl()
@@ -433,7 +433,8 @@ def test_a_run_interrupted_while_planning_never_reaches_the_model(monkeypatch, f
     assert model.requests == [], "the model is never called"
     trace = store.get_trace(control.run_id or "")
     assert trace is not None and trace.status == "interrupted"
-    assert trace.node_names() == ["receive_question", "recall_memory", PLAN_SOURCES]
+    # `guard_input` (SEC-114) inspects the message before anything else runs.
+    assert trace.node_names() == ["receive_question", "guard_input", "recall_memory", PLAN_SOURCES]
 
 
 def test_past_the_commit_point_an_interruption_is_refused_and_the_run_completes(
