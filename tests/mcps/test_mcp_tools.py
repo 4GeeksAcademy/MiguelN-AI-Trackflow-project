@@ -8,7 +8,7 @@ import pytest
 from trackflow_shared.incidents import IncidentStatus
 
 from mcps.trackflow_tools import contracts
-from mcps.trackflow_tools.upstream import IncidentsApi, Upstream
+from mcps.trackflow_tools.upstream import IncidentsApi, ServiceAccount, Upstream
 from services.incidents import service as incident_service
 from services.incidents.models import (
     DESCRIPTION_MAX_LENGTH,
@@ -24,6 +24,7 @@ from tests.conftest import VALID_INCIDENT
 from tests.mcps.conftest import (
     ALL,
     PRODUCTS,
+    SERVICE_TOKEN,
     McpHarness,
     error_of,
     is_uuid,
@@ -181,10 +182,20 @@ def test_an_unavailable_incident_manager_is_reported_not_hidden(
     def broken(request: httpx.Request) -> httpx.Response:
         raise failure
 
+    # The sign-in works; the Incidents Manager itself is down.
+    signed_in = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"access_token": SERVICE_TOKEN})
+        )
+    )
+    account = ServiceAccount(
+        "http://incidents.test", "mcp-service@trackflow.com", "pw", timeout=4, client=signed_in
+    )
     upstream = Upstream(
         incidents=IncidentsApi(
             "http://incidents.test",
             timeout=4,
+            account=account,
             client=httpx.Client(transport=httpx.MockTransport(broken)),
         ),
         inventory=inventory_api,

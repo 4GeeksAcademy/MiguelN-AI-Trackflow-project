@@ -1,4 +1,5 @@
 from services.incidents.read_cache import IncidentReadCache
+from tests.auth_support import as_staff
 from tests.conftest import VALID_INCIDENT
 
 
@@ -65,6 +66,8 @@ def test_incident_list_is_cached_per_filter_and_invalidated_after_create(
 ):
     from services.incidents import service
 
+    as_staff(client)
+
     original = service.list_incidents
     calls = 0
 
@@ -91,6 +94,8 @@ def test_incident_list_is_cached_per_filter_and_invalidated_after_create(
 
 def test_incident_summary_is_invalidated_after_status_change(client):
     from tests.conftest import VALID_INCIDENT
+
+    as_staff(client)
 
     assert client.get("/api/incidents/summary").json()["total"] == 0
     created = client.post("/api/incidents", json=VALID_INCIDENT)

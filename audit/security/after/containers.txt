@@ -1,0 +1,38 @@
+Containers — run as non-root, published on loopback (OWASP audit SEC-03). 2026-11-30T06:36:49Z
+
+== BEFORE (audited commit 189cb3c): USER lines in the Dockerfiles
+services/Dockerfile: 0 USER line(s) -> runs as root
+uis/Dockerfile:      0 USER line(s) -> runs as root
+published ports at 189cb3c:
+  - "3000:3000"
+  - "3001:3001"
+  - "8000:8000"
+  - "127.0.0.1:8100:8100"
+  - "127.0.0.1:6379:6379"
+  - "127.0.0.1:6333:6333" # REST API and web dashboard (/dashboard)
+  - "127.0.0.1:6334:6334" # gRPC
+  - "127.0.0.1:5555:5555"
+
+== AFTER: images built from this branch
+-- API image (services/Dockerfile), also used by mcp and worker
+Config.User: app
+uid=10001(app) gid=999(app) groups=999(app)
+/app/var: writable (its data folder)
+/app/services: read-only for the app user
+/etc: read-only for the app user
+-- UI image (uis/Dockerfile)
+Config.User: node
+uid=1000(node) gid=1000(node) groups=1000(node),1000(node)
+drwxr-xr-x node node /workspace/backoffice/.next
+drwxr-xr-x node node /workspace/website/.next
+
+-- docker compose config: where each port is published
+   (rendered with placeholder values for the required secrets; nothing started)
+  api      127.0.0.1:8000 -> 8000
+  flower   127.0.0.1:5555 -> 5555
+  mcp      127.0.0.1:8100 -> 8100
+  qdrant   127.0.0.1:6333 -> 6333
+  qdrant   127.0.0.1:6334 -> 6334
+  redis    127.0.0.1:6379 -> 6379
+  ui       127.0.0.1:3000 -> 3000
+  ui       127.0.0.1:3001 -> 3001

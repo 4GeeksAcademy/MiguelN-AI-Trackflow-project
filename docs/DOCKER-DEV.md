@@ -35,6 +35,18 @@ docker compose up --build
 
 Both Next.js apps run in the single `ui` container. Their `/backend/...` requests are rewritten server-side to the `api` service; browser code does not need to resolve Docker service names. The website's candidate-records API remains external and uses the browser-reachable `NEXT_PUBLIC_API_URL` from `.env`.
 
+Since the OWASP Top 10 audit (2026-11-30, `docs/security/hardening.md`):
+- every published port is bound to `127.0.0.1`. The URLs above work from this machine and nothing else on the network reaches them; Docker publishes ports outside the host firewall, so this is the only thing keeping them private.
+- The containers no longer run as root:
+  - `api`, `worker` and `mcp` run as `app` (uid 10001), which writes only `/app/var` (RFP uploads included: `RFP_UPLOAD_DIR=/app/var/rfp`);
+  - `ui` runs as `node`.
+- Volumes created by the older root images keep root as owner. If the API or the UI cannot write after `docker compose up --build`, fix them once:
+
+  ```sh
+  docker compose run --rm --user root api chown -R app:app /app/var
+  docker compose run --rm --user root ui chown -R node:node /workspace
+  ```
+
 The named `trackflow-development` network provides service-name DNS. PostgreSQL data, TinyDB data and Redis's append-only file (queued tasks) survive container recreation in named volumes. Source directories are bind-mounted for reload; dependency and Next.js build directories use separate volumes so host mounts do not hide container-installed files.
 
 The API's local PostgreSQL URL uses `sslmode=disable` only with `APP_ENV=development`. Other environments continue to require PostgreSQL SSL. The local sample JWT secret and database password are placeholders for this development stack, not production credentials.

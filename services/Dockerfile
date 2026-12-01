@@ -24,5 +24,15 @@ COPY data/raw/incidents-trackflow.csv ./data/raw/incidents-trackflow.csv
 COPY mcps ./mcps
 RUN uv pip install --system --no-deps --editable .
 
+# Run as an unprivileged account, never root (OWASP A02:2025). /app/var is the
+# only folder it writes: the TinyDB file, the SQLite stores, RFP uploads and the
+# MCP audit log (a named volume in docker-compose.yml). A volume created by an
+# older, root-run image keeps root as owner; fix it once with
+#   docker compose run --rm --user root api chown -R app:app /app/var
+RUN useradd --system --uid 10001 --user-group --no-create-home --home-dir /app/var \
+        --shell /usr/sbin/nologin app \
+    && install -d -o app -g app -m 0750 /app/var
+USER app
+
 EXPOSE 8000
 CMD ["uvicorn", "services.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/services", "--reload-dir", "/app/packages/shared/trackflow_shared"]

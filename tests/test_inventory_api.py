@@ -10,7 +10,7 @@ from services.inventory.database import get_db
 from services.inventory.models import InboundOrder, OutboundOrder
 from services.main import app
 from services.users import service as users_service
-from services.users.models import UserUpdate
+from services.users.models import Role, UserUpdate
 
 
 @pytest.fixture
@@ -37,6 +37,8 @@ def inventory_api(db_path, tmp_path, monkeypatch):
             credentials = {"email": "inventory@trackflow.com", "password": "inventory-password-42"}
             registered = client.post("/users", json=credentials)
             assert registered.status_code == 201
+            # Inventory is staff-only (OWASP audit SEC-01): a manager account.
+            users_service.update_user(registered.json()["id"], UserUpdate(role=Role.MANAGER))
             token = client.post("/auth/login", json=credentials).json()["access_token"]
             yield client, {"Authorization": f"Bearer {token}"}, registered.json()["id"], engine
     finally:

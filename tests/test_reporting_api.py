@@ -14,6 +14,8 @@ from data.pipelines import run_log
 from data.pipelines.weekly_warehouse_client_performance import queries, trigger
 from services.core import security
 from services.reporting import router as reporting_router
+from services.users import service as users_service
+from services.users.models import Role, UserUpdate
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 10, 22, 12, tzinfo=timezone.utc)  # last closed week: 2026-10-12
@@ -61,6 +63,8 @@ def api(client, monkeypatch):
     monkeypatch.setattr(reporting_router, "_today", lambda: NOW)
     credentials = {"email": "reporting@trackflow.com", "password": "reporting-password-42"}
     registered = client.post("/users", json=credentials)
+    # Reporting is staff-only (OWASP audit SEC-01): a manager account.
+    users_service.update_user(registered.json()["id"], UserUpdate(role=Role.MANAGER))
     token = client.post("/auth/login", json=credentials).json()["access_token"]
     return client, {"Authorization": f"Bearer {token}"}, registered.json()["id"]
 

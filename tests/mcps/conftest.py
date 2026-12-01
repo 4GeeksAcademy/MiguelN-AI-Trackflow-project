@@ -284,11 +284,29 @@ def inventory_api(fake_inventory) -> ReadOnlyInventoryApi:
     return ReadOnlyInventoryApi("http://inventory.test", timeout=4, account=account, client=http)
 
 
+MCP_SERVICE_EMAIL = "mcp-service@trackflow.com"
+MCP_SERVICE_PASSWORD = "mcp-service-password-42"
+
+
 @pytest.fixture
-def upstream(client, inventory_api) -> Upstream:
-    """The real Incidents Manager (TestClient) and the fake inventory."""
+def incidents_account(client) -> ServiceAccount:
+    """The MCP server's staff service account (role `manager`) in this test's
+    database: the Incidents Manager is staff-only since the OWASP audit (SEC-02)."""
+    from services.users.models import Role
+    from tests.auth_support import sign_in
+
+    sign_in(client, MCP_SERVICE_EMAIL, role=Role.MANAGER, password=MCP_SERVICE_PASSWORD)
+    return ServiceAccount(
+        BASE_URL, MCP_SERVICE_EMAIL, MCP_SERVICE_PASSWORD, timeout=4, client=client
+    )
+
+
+@pytest.fixture
+def upstream(client, inventory_api, incidents_account) -> Upstream:
+    """The real Incidents Manager (TestClient, signed in as staff) and the fake inventory."""
     return Upstream(
-        incidents=IncidentsApi(BASE_URL, timeout=4, client=client), inventory=inventory_api
+        incidents=IncidentsApi(BASE_URL, timeout=4, account=incidents_account, client=client),
+        inventory=inventory_api,
     )
 
 

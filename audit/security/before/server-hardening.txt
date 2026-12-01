@@ -1,0 +1,52 @@
+TrackFlow server hardening proof — BEFORE hardening (provider defaults)
+Date (UTC): 2026-11-30T06:37:07Z
+Commit: 189cb3c on feature/owasp-top10-audit
+Server: throwaway Ubuntu 24.04 container (deploy/hardening/test/Dockerfile), probed from a
+second container on the same network. Produced by deploy/hardening/test/prove.sh.
+
+--- SSH, from the client
+  OK          methods sshd offers root                       publickey,password
+  OK          root + password                                uid=0
+  OK          root + key                                     uid=0
+--- TCP ports reachable from the network
+  OK          port 22                                        open
+  OK          port 80                                        open
+  OK          port 443                                       open
+  OK          port 3000                                      open
+  OK          port 3001                                      open
+  OK          port 5432                                      open
+  OK          port 5555                                      open
+  OK          port 6333                                      open
+  OK          port 6379                                      open
+  OK          port 8000                                      open
+  OK          port 8100                                      open
+--- check.sh on the server (sudo ./check.sh)
+== 1. Dedicated non-root operations account
+PASS  only root has uid 0                                        uid0=[root]
+FAIL  trackflow exists                                           missing
+FAIL  trackflow-app exists                                       missing
+== 2. No direct root login
+FAIL  root password is locked                                    passwd -S root -> P
+FAIL  sshd permitrootlogin = no                                  effective: yes
+FAIL  sshd passwordauthentication = no                           effective: yes
+PASS  sshd kbdinteractiveauthentication = no                     effective: no
+PASS  sshd pubkeyauthentication = yes                            effective: yes
+PASS  sshd permitemptypasswords = no                             effective: no
+FAIL  sshd allowusers = trackflow                                effective: <unset>
+FAIL  sshd maxauthtries = 3                                      effective: 6
+FAIL  sshd x11forwarding = no                                    effective: yes
+== 3. Folder permissions (mode owner group)
+FAIL  /opt/trackflow is 2750 trackflow:trackflow-app             got: missing
+FAIL  /etc/trackflow is 750 root:trackflow-app                   got: missing
+FAIL  /etc/trackflow/trackflow.env is 640 root:trackflow-app     got: missing
+FAIL  /var/lib/trackflow is 700 trackflow-app:trackflow-app      got: missing
+FAIL  /var/log/trackflow is 2750 trackflow-app:trackflow-logs    got: missing
+PASS  nothing under them is world-readable                       found: []
+== 4. Firewall allows only the necessary ports
+FAIL  ufw is active                                              Status: inactive
+FAIL  default policy denies incoming                             
+PASS  only 22 80 443 are allowed in                              ufw allows: []
+FAIL  SSH is rate-limited                                        
+NOTE  non-loopback listeners outside the allow-list              ports: 3000 3001 5432 5555 6333 6379 8000 8100 (blocked by ufw)
+
+RESULT: 16 check(s) failed
