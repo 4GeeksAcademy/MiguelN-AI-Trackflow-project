@@ -16,11 +16,11 @@ from services.auth.models import LoginRequest
 from services.core import security
 from services.core.db import get_table
 from services.users import service as users_service
-from tests.auth.conftest import PASSWORD, refusal
+from tests.auth.conftest import PASSWORD, fake_request, refusal
 
 
 def login(email: str, password: str):
-    return auth_router.login(LoginRequest(email=email, password=password))
+    return auth_router.login(LoginRequest(email=email, password=password), fake_request())
 
 
 def login_refusal(email: str, password: str):

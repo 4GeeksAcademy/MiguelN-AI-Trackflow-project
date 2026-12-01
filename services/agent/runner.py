@@ -19,6 +19,21 @@ conversation, or continues one of the caller's own, and loads its pending
 memory proposal (if any) into the graph's input, so the message is evaluated
 against it before anything else. The LangGraph thread stays the run: a
 conversation shares only its memory proposals, kept in the memory store.
+
+Sessions (SEC-114): every run is a staff or a customer run
+(`guardrails.session.Session`). For a customer, the runner looks up the
+tracking numbers they own (by their email, in the order records) and puts only
+those in the graph's input: the email never reaches the state, the
+checkpoints or the trace. When the run ends - completed, failed or
+interrupted - its guardrail events are logged and recorded with it
+(`guardrails.events.record`).
+
+Streamed runs (Real-Time Systems Part 2): with a `streaming.GenerationControl`,
+`run_agent()` forwards the answer's tokens - the generation node writes them to
+the `custom` stream mode - to `control.on_token` as they are generated, and
+checks the control at every event. A run the user interrupts stops at its next
+token or step boundary, is recorded as `interrupted` (never resumed), and raises
+`GenerationCancelled`. Without a control, a run is exactly what it was.
 """
 
 import logging
@@ -33,13 +48,18 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StreamMode
 
 from data.process.knowledge_base import KnowledgeBaseError
+from services.agent import streaming
 from services.agent.errors import (
     AgentContractError,
     AgentRunError,
     AgentRunNotFound,
     AgentRunNotResumable,
+    GenerationCancelled,
 )
 from services.agent.graph import NODE_READS, get_agent_graph, graph_fingerprint
+from services.agent.guardrails import events as guardrail_events
+from services.agent.guardrails import orders
+from services.agent.guardrails.session import Session, session_state
 from services.agent.memory import store as memory_store
 from services.agent.state import Outcome, derive_outcome
 from services.agent.tracing import TraceStore, get_trace_store, utc_now
@@ -122,6 +142,7 @@ class _TraceRecorder:
         self._pending_edges: list[tuple[str, dict[str, Any]]] = []
         self.running_node: str | None = None
         self.failed_node: str | None = None
+        self.last_node: str | None = None
         self.final_state: dict[str, Any] = {}
 
     def handle(self, mode: str, event: Any) -> None:
@@ -177,6 +198,7 @@ class _TraceRecorder:
                 **common,
             )
         self.running_node = None
+        self.last_node = event["name"]
         self.flush_edges()
 
     def flush_edges(self) -> None:
@@ -194,20 +216,54 @@ class _TraceRecorder:
         self._pending_edges.clear()
 
 
+def _record_guardrails(store: TraceStore, run_id: str, state: Mapping[str, Any]) -> None:
+    guardrail_events.record(
+        state.get("guardrail_events") or [],
+        store=store,
+        run_id=run_id,
+        conversation_id=state.get("conversation_id"),
+        user_id=state.get("user_id"),
+        audience=(state.get("session") or {}).get("audience"),
+    )
+
+
 def _execute(
     graph: CompiledStateGraph,
     store: TraceStore,
     run_id: str,
     attempt: int,
     graph_input: dict[str, Any] | None,
+    control: streaming.GenerationControl | None = None,
+    forward_tokens: bool = True,
 ) -> AgentResult:
     config: RunnableConfig = {"configurable": {"thread_id": run_id}}
     recorder = _TraceRecorder(store, run_id, attempt)
     try:
-        for mode, event in graph.stream(graph_input, config, stream_mode=STREAM_MODES):
-            recorder.handle(mode, event)
+        with streaming.activate(control):
+            for mode, event in graph.stream(graph_input, config, stream_mode=STREAM_MODES):
+                recorder.handle(mode, event)
+                if control is not None:
+                    # Stop here if the user interrupted; only then hand the token on,
+                    # so nothing generated after the interruption reaches the caller.
+                    control.checkpoint(mode, event)
+                    token = streaming.token_of(mode, event)
+                    if token is not None and forward_tokens:
+                        control.emit(token)
     except Exception as error:
         recorder.flush_edges()
+        _record_guardrails(store, run_id, recorder.final_state)
+        if control is not None and control.cancelled:
+            # Whichever side noticed first - the model stream or this loop - the
+            # run was stopped on purpose: interrupted, not failed.
+            node = recorder.running_node or recorder.last_node or "graph"
+            store.finish_run(
+                run_id,
+                status="interrupted",
+                error_node=node,
+                error_type=GenerationCancelled.__name__,
+            )
+            logger.info("Agent run %s interrupted at %s", run_id, node)
+            raise GenerationCancelled(run_id=run_id, node=node) from error
         node = recorder.failed_node or recorder.running_node or "graph"
         store.finish_run(
             run_id,
@@ -225,6 +281,7 @@ def _execute(
     outcome = derive_outcome(state)
     answer = state.get("answer")
     store.finish_run(run_id, status="completed", outcome=outcome, answer=answer)
+    _record_guardrails(store, run_id, state)
     logger.info("Agent run %s completed: %s", run_id, outcome)
     return AgentResult(
         run_id=run_id,
@@ -236,28 +293,46 @@ def _execute(
     )
 
 
+def owned_orders(session: Session) -> list[str]:
+    """The tracking numbers a customer session owns; none for staff."""
+    if not session.is_customer:
+        return []
+    return [order.tracking_number for order in orders.get_order_directory().owned_by(session.email)]
+
+
 def run_agent(
     question: str,
     *,
     user_id: str | None = None,
     conversation_id: str | None = None,
+    session: Session | None = None,
     graph: CompiledStateGraph | None = None,
     store: TraceStore | None = None,
+    control: streaming.GenerationControl | None = None,
 ) -> AgentResult:
     """Run the graph on one message of a conversation. Raises AgentRunError if a node fails.
+
+    With `control`, the run is streamed: the answer's tokens go to
+    `control.on_token` as they are generated, and `control.try_cancel()` stops
+    it (GenerationCancelled) until it reaches its commit point. In a customer
+    session the tokens are withheld: only the validated answer leaves the run.
 
     Without `conversation_id` a new conversation starts; with one, it must be
     the caller's own (`ConversationNotFound` otherwise, before anything runs).
     Every call leaves a trace, completed or failed; `run_id` is its key. The
     memory store is the application's (`AGENT_MEMORY_PATH`): the memory nodes
     use the same one, so a conversation and its proposals are never split.
+    Without `session`, the run is a staff run (the CLIs, the recorders).
     """
+    session = session if session is not None else Session()
     graph = graph if graph is not None else get_agent_graph()
     store = store if store is not None else get_trace_store()
     memory = memory_store.get_memory_store()
     conversation_id = memory.ensure_conversation(conversation_id, user_id)
     pending = memory.pending_proposal(conversation_id)
     run_id = str(uuid.uuid4())
+    if control is not None:
+        control.run_id = run_id
     store.start_run(
         run_id,
         question=question,
@@ -270,10 +345,23 @@ def run_agent(
         "run_id": run_id,
         "conversation_id": conversation_id,
         "user_id": user_id,
+        "session": session_state(session.audience, owned_orders(session)),
     }
     if pending is not None:
         graph_input["pending_proposal"] = pending.to_state()
-    return _execute(graph, store, run_id, attempt=1, graph_input=graph_input)
+    # A customer never sees the answer before `validate_output` has checked it
+    # (OWASP audit SEC-06): the run is still streamed, so it stays interruptible,
+    # but its tokens are not handed on, and the customer gets the validated text
+    # in one piece (`generation_completed`). Staff keep the live tokens.
+    return _execute(
+        graph,
+        store,
+        run_id,
+        attempt=1,
+        graph_input=graph_input,
+        control=control,
+        forward_tokens=not session.is_customer,
+    )
 
 
 def resume_run(
@@ -304,6 +392,10 @@ def resume_run(
         )
     if run.status == "running":
         raise AgentRunNotResumable(f"Run {run_id} is still marked running")
+    if run.status == "interrupted":
+        raise AgentRunNotResumable(
+            f"Run {run_id} was interrupted by its user; their next message started a new run"
+        )
     if run.graph_version != graph_fingerprint():
         raise AgentRunNotResumable(
             f"Run {run_id} was recorded by graph version {run.graph_version}, "

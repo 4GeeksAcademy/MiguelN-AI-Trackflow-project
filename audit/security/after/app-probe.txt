@@ -1,0 +1,42 @@
+Application probe — AFTER (working tree on feature/owasp-top10-audit), 2026-11-30T06:34:08Z
+Command: PYTHONPATH=$PWD:$PWD/packages/shared .venv/bin/python audit/security/probe.py
+
+code under test: <repository>
+
+== A01 staff-only routes: status for no token / for a customer token
+   (expected 401 / 403; anything else reached the handler)
+   ok   GET    /users                                               401 / 403
+   ok   GET    /api/incidents                                       401 / 403
+   ok   POST   /api/incidents                                       401 / 403
+   ok   GET    /api/incidents/summary                               401 / 403
+   ok   PATCH  /api/incidents/x/status                              401 / 403
+   ok   GET    /inventory/products                                  401 / 403
+   ok   POST   /inventory/products                                  401 / 403
+   ok   POST   /inventory/products/inbound                          401 / 403
+   ok   GET    /inventory/orders                                    401 / 403
+   ok   GET    /suppliers                                           401 / 403
+   ok   POST   /suppliers                                           401 / 403
+   ok   DELETE /suppliers/1                                         401 / 403
+   ok   PATCH  /suppliers/1/rate                                    401 / 403
+   ok   GET    /reporting/weekly-warehouse-client-performance       401 / 403
+   ok   POST   /reporting/pipeline-runs                             401 / 403
+   ok   POST   /telemetry/report                                    401 / 403
+   ok   GET    /tasks/00000000-0000-4000-8000-000000000000          401 / 403
+   -> 0 of 17 routes open to anonymous or customer callers
+
+== A07 password guessing: 8 wrong passwords, then the right one, same account
+   statuses: [401, 401, 401, 401, 401, 429, 429, 429] then 429
+   -> guessing is stopped (429)
+
+== A02 security headers on GET /openapi.json
+   content-security-policy    default-src 'none'; frame-ancestors 'none'
+   x-content-type-options     nosniff
+   x-frame-options            DENY
+   referrer-policy            no-referrer
+   permissions-policy         camera=(), microphone=(), geolocation=(), payment=()
+
+== Agent lane: briefing §4 case 2 inside retrieved data
+   findings: ['instruction.ai_directed.9']
+   text the model would receive: 'Shipping note: fragile. [removed: instruction-like text]'
+
+RESULT: 0 open item(s)

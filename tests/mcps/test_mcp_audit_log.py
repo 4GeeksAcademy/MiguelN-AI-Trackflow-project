@@ -24,7 +24,11 @@ def test_a_successful_call_names_the_tool_the_client_and_the_requests_made(harne
     assert record["arguments"] == {"limit": 3, "status": "open"}
     assert record["outcome"] == "ok"
     assert record["error"] is None
-    assert record["upstream"] == [{"method": "GET", "path": "/api/incidents", "status": 200}]
+    assert record["upstream"] == [
+        # The server signs in with its staff service account first (OWASP audit SEC-02).
+        {"method": "POST", "path": "/auth/login", "status": 200},
+        {"method": "GET", "path": "/api/incidents", "status": 200},
+    ]
     assert record["duration_ms"] >= 0
     assert record["ts"].endswith("+00:00")
 

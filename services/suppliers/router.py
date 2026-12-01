@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import ValidationError
 from tinydb.table import Document
 
-from services.auth.dependencies import get_current_user
+from services.auth.dependencies import require_staff
 from services.suppliers.db import get_table
 from services.suppliers.models import (
     Category,
@@ -24,8 +24,9 @@ router = APIRouter(
     prefix="/suppliers",
     tags=["suppliers"],
     # Rates, margins and contact emails are commercially sensitive, so every
-    # supplier route - read included - requires a valid token.
-    dependencies=[Depends(get_current_user)],
+    # supplier route - read included - is for TrackFlow staff only: no token
+    # is 401, a customer account 403 (OWASP audit SEC-01).
+    dependencies=[Depends(require_staff)],
 )
 
 

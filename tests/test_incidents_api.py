@@ -4,7 +4,14 @@ import pytest
 
 from services.incidents import service
 from services.incidents.models import IncidentCreate
+from tests.auth_support import as_staff
 from tests.conftest import VALID_INCIDENT
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_staff(client):
+    """Every incident route is staff-only (OWASP audit SEC-02)."""
+    as_staff(client)
 
 
 def create_response(client, **overrides):
@@ -392,6 +399,8 @@ def test_malformed_json_body_returns_400_not_422(client):
 
 def test_an_unhandled_exception_returns_500_without_a_stack_trace(raw_client, monkeypatch):
     from services.incidents import service
+
+    as_staff(raw_client)
 
     def explode(*_args, **_kwargs):
         raise RuntimeError("TinyDB handle exploded at services/incidents/db.py:14")

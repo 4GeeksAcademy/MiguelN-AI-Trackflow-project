@@ -3,14 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { visibleLinks } from "@/lib/access";
+import type { UserRole } from "@/types/auth";
 
 const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
   // Leadership's destination: the weekly KPIs, read from the reporting pipeline.
   { href: "/reporting", label: "Weekly report" },
-  // The commercial team's assistant: questions about SLAs, returns, carriers
-  // and storage pricing, answered from the indexed policies.
-  { href: "/knowledge", label: "Knowledge assistant" },
+  // The support assistant: a live, interruptible conversation with the
+  // first-line CX agent (policies, tickets, stock), streamed over a WebSocket.
+  { href: "/knowledge", label: "Support assistant" },
+  // Sales uploads client RFPs and reads what each department needs (Milestone 9).
+  { href: "/rfp", label: "RFP intake" },
+  // Operational inactivity alerts: expected activity that did not happen (Milestone 10).
+  { href: "/operations", label: "Alerts" },
   { href: "/incidents", label: "Incidents" },
   // Its own entry rather than a button buried in the list: the people the
   // incident manager is for are reporting from a warehouse terminal, and the
@@ -52,6 +58,17 @@ function activeHref(pathname: string): string | null {
 type BackofficeNavShellProps = {
   /** Session controls, when there is a session. Absent on the sign-in screens. */
   actions?: ReactNode;
+  /**
+   * A count shown on a link, keyed by its href: new RFP tickets nobody has looked at yet on
+   * "RFP intake", open alerts nobody has taken in charge on "Alerts" (Milestone 10). Zero or
+   * absent shows nothing.
+   */
+  counts?: Partial<Record<string, number>>;
+  /**
+   * The signed-in account's role: a customer sees only the links it may follow
+   * (`lib/access.ts`). Absent on the sign-in screens, where every link shows.
+   */
+  role?: UserRole | null;
 };
 
 /**
@@ -62,9 +79,10 @@ type BackofficeNavShellProps = {
  * destinations still point at protected routes; following one simply returns
  * the visitor to `/login`.
  */
-export function BackofficeNavShell({ actions }: BackofficeNavShellProps) {
+export function BackofficeNavShell({ actions, counts, role }: BackofficeNavShellProps) {
   const pathname = usePathname();
   const currentHref = activeHref(pathname);
+  const links = visibleLinks(NAV_LINKS, role);
 
   return (
     <header className="sticky top-0 z-30 border-b border-[color:var(--border-soft)] bg-[color:var(--surface)]/85 backdrop-blur">
@@ -81,21 +99,28 @@ export function BackofficeNavShell({ actions }: BackofficeNavShellProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <ul className="flex flex-wrap items-center gap-1">
-            {NAV_LINKS.map((link) => {
+            {links.map((link) => {
               const isActive = link.href === currentHref;
+              const count = counts?.[link.href] ?? 0;
 
               return (
                 <li key={link.href}>
                   <Link
                     href={link.href}
                     aria-current={isActive ? "page" : undefined}
-                    className={`block rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
                       isActive
                         ? "bg-[color:var(--brand-primary)]/10 text-[color:var(--brand-primary)]"
                         : "text-slate-600 hover:bg-[color:var(--brand-primary)]/5 hover:text-[color:var(--brand-primary)]"
                     }`}
                   >
                     {link.label}
+                    {count > 0 ? (
+                      <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[color:var(--brand-accent)] px-1.5 text-[0.7rem] font-bold leading-none text-[color:var(--on-accent)]">
+                        {count}
+                        <span className="sr-only"> new</span>
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );

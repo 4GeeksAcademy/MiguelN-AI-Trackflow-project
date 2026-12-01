@@ -16,9 +16,16 @@ from services.tasks import service as task_service
 from services.tasks.service import TaskQueueUnavailable
 from services.telemetry import analysis, router
 from services.telemetry.tasks import generate_telemetry_report
+from tests.auth_support import as_staff, customer_headers
 
 NOW = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
 TASK_ID = "4f0c2b8e-0000-4000-8000-000000000001"
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_staff(client):
+    """The report and its task status are staff-only (OWASP audit SEC-01)."""
+    as_staff(client)
 
 
 @pytest.fixture
@@ -70,8 +77,14 @@ def test_the_report_is_queued_and_answered_with_202_and_a_task_id(client, queued
     assert metrics == []  # the work happens in the worker, not in the request
 
 
-def test_the_endpoint_is_public(client, queued):
-    assert client.post("/telemetry/report").status_code == 202
+def test_the_endpoint_is_staff_only(client, queued):
+    """Operational metrics are internal (OWASP audit SEC-01): no token is 401, a
+    customer 403, and nothing is queued for either."""
+    assert client.post("/telemetry/report", headers={"Authorization": ""}).status_code == 401
+    customer = customer_headers(client)
+    assert client.post("/telemetry/report", headers=customer).status_code == 403
+    assert queued == []
+    assert client.post("/telemetry/report").status_code == 202  # staff
 
 
 def test_get_is_no_longer_served(client, queued):

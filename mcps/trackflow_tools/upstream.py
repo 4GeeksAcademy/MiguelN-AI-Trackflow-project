@@ -189,19 +189,66 @@ class _Service:
         )
 
 
-class IncidentsApi(_Service):
-    """The Incidents Manager (`/api/incidents`). Its routes need no credentials."""
+class _SignedInService(_Service):
+    """A service whose routes need a TrackFlow staff login: the service account's token.
+
+    The MCP client's own OAuth token is never forwarded. A refused token (401:
+    expired, or the API's secret changed) is dropped and the call made once more
+    with a fresh sign-in, then the refusal is reported.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float,
+        account: "ServiceAccount | None" = None,
+        client: httpx.Client | None = None,
+    ) -> None:
+        super().__init__(base_url, timeout=timeout, client=client)
+        self._account = account
+
+    def _authorized(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        json: Any = None,
+    ) -> httpx.Response:
+        if self._account is None:
+            raise ToolFailure(
+                ErrorCode.UPSTREAM_AUTH_FAILED,
+                f"This server has no service account configured for the {self.label} "
+                "(MCP_INVENTORY_EMAIL / MCP_INVENTORY_PASSWORD).",
+                failure="not_configured",
+            )
+        response = self._send(method, path, params=params, json=json, headers=self._bearer())
+        if response.status_code == 401:
+            self._account.invalidate()
+            response = self._send(method, path, params=params, json=json, headers=self._bearer())
+        return response
+
+    def _bearer(self) -> dict[str, str]:
+        assert self._account is not None
+        return {"Authorization": f"Bearer {self._account.token()}"}
+
+
+class IncidentsApi(_SignedInService):
+    """The Incidents Manager (`/api/incidents`). Its routes need a staff login
+    (OWASP audit SEC-02), so this server signs in with its service account; the
+    tool scopes (`permissions.py`) still decide what each MCP client may call."""
 
     label = "Incidents Manager"
 
     def get(self, incident_id: str) -> dict[str, Any]:
-        response = self._send("GET", f"{INCIDENTS_PATH}/{quote(incident_id, safe='')}")
+        response = self._authorized("GET", f"{INCIDENTS_PATH}/{quote(incident_id, safe='')}")
         body: dict[str, Any] = self._expect(response, 200, not_found=ErrorCode.INCIDENT_NOT_FOUND)
         return body
 
     def find_by_reference(self, reference: str) -> dict[str, Any]:
         """The incident with this canonical helpdesk reference ('TRF-000482')."""
-        response = self._send("GET", INCIDENTS_PATH, params={"reference": reference})
+        response = self._authorized("GET", INCIDENTS_PATH, params={"reference": reference})
         rows = self._expect(response, 200)
         if not rows:
             raise ToolFailure(
@@ -213,18 +260,18 @@ class IncidentsApi(_Service):
         return first
 
     def search(self, filters: Mapping[str, str]) -> list[dict[str, Any]]:
-        response = self._send("GET", INCIDENTS_PATH, params=dict(filters) or None)
+        response = self._authorized("GET", INCIDENTS_PATH, params=dict(filters) or None)
         rows: list[dict[str, Any]] = self._expect(response, 200)
         return rows
 
     def create(self, payload: Mapping[str, Any]) -> dict[str, Any]:
-        response = self._send("POST", INCIDENTS_PATH, json=dict(payload))
+        response = self._authorized("POST", INCIDENTS_PATH, json=dict(payload))
         body: dict[str, Any] = self._expect(response, 201)
         return body
 
     def update_status(self, incident_id: str, status: str) -> dict[str, Any]:
         """The lifecycle endpoint; the Incidents Manager decides whether the move is allowed."""
-        response = self._send(
+        response = self._authorized(
             "PATCH",
             f"{INCIDENTS_PATH}/{quote(incident_id, safe='')}/status",
             json={"status": status},
@@ -236,7 +283,9 @@ class IncidentsApi(_Service):
 
 
 class ServiceAccount:
-    """The inventory service account's token, cached until shortly before it expires."""
+    """The server's TrackFlow service account (a staff login, `manager` is enough):
+    its token, cached until shortly before it expires. One account signs in for
+    the Incidents Manager and the inventory (both staff-only)."""
 
     def __init__(
         self,
@@ -280,8 +329,8 @@ class ServiceAccount:
             _record("POST", LOGIN_PATH, None, "unreachable")
             raise ToolFailure(
                 ErrorCode.UPSTREAM_UNAVAILABLE,
-                "The inventory's sign-in did not answer.",
-                service="inventory",
+                "The TrackFlow API's sign-in did not answer.",
+                service="sign-in",
                 failure="unreachable",
             ) from error
         finally:
@@ -291,14 +340,14 @@ class ServiceAccount:
         if response.status_code != 200:
             raise ToolFailure(
                 ErrorCode.UPSTREAM_AUTH_FAILED,
-                "The inventory refused this server's service account.",
+                "The TrackFlow API refused this server's service account.",
                 http_status=response.status_code,
             )
         try:
             token = response.json()["access_token"]
         except (ValueError, KeyError, TypeError) as error:
             raise ToolFailure(
-                ErrorCode.UPSTREAM_AUTH_FAILED, "The inventory's sign-in answer was unreadable."
+                ErrorCode.UPSTREAM_AUTH_FAILED, "The TrackFlow API's sign-in answer was unreadable."
             ) from error
         return token, _expiry(token) - EXPIRY_MARGIN_SECONDS
 
@@ -313,22 +362,11 @@ def _expiry(token: str) -> float:
     return time.time() + FALLBACK_LIFETIME_SECONDS
 
 
-class ReadOnlyInventoryApi(_Service):
+class ReadOnlyInventoryApi(_SignedInService):
     """The inventory (`/inventory/...`), for reading only."""
 
     label = "inventory"
     ALLOWED_METHOD: ClassVar[str] = "GET"
-
-    def __init__(
-        self,
-        base_url: str,
-        *,
-        timeout: float,
-        account: ServiceAccount | None,
-        client: httpx.Client | None = None,
-    ) -> None:
-        super().__init__(base_url, timeout=timeout, client=client)
-        self._account = account
 
     def _send(
         self,
@@ -346,24 +384,7 @@ class ReadOnlyInventoryApi(_Service):
         return super()._send(method, path, params=params, headers=headers)
 
     def _get(self, path: str, params: Mapping[str, str] | None = None) -> httpx.Response:
-        if self._account is None:
-            raise ToolFailure(
-                ErrorCode.UPSTREAM_AUTH_FAILED,
-                "This server has no inventory service account configured "
-                "(MCP_INVENTORY_EMAIL / MCP_INVENTORY_PASSWORD).",
-                failure="not_configured",
-            )
-        response = self._send("GET", path, params=params, headers=self._bearer())
-        if response.status_code == 401:
-            # The cached token was refused (expired, or the API's secret changed):
-            # sign in once more, then give up.
-            self._account.invalidate()
-            response = self._send("GET", path, params=params, headers=self._bearer())
-        return response
-
-    def _bearer(self) -> dict[str, str]:
-        assert self._account is not None
-        return {"Authorization": f"Bearer {self._account.token()}"}
+        return self._authorized("GET", path, params=params)
 
     def list_products(
         self, *, warehouse: str | None = None, sku: str | None = None
@@ -397,16 +418,27 @@ class Upstream:
     @classmethod
     def from_settings(cls, settings: McpServerSettings) -> "Upstream":
         timeout = settings.upstream_timeout_seconds
-        account = settings.inventory_credentials()
+        credentials = settings.inventory_credentials()
+        accounts: dict[str, ServiceAccount] = {}
+
+        def account_for(base_url: str) -> ServiceAccount | None:
+            # One sign-in (and one cached token) per API, shared when both
+            # services are the same API, as in docker-compose.yml.
+            if credentials is None:
+                return None
+            if base_url not in accounts:
+                accounts[base_url] = ServiceAccount(base_url, *credentials, timeout=timeout)
+            return accounts[base_url]
+
         return cls(
-            incidents=IncidentsApi(settings.incidents_api_url, timeout=timeout),
+            incidents=IncidentsApi(
+                settings.incidents_api_url,
+                timeout=timeout,
+                account=account_for(settings.incidents_api_url),
+            ),
             inventory=ReadOnlyInventoryApi(
                 settings.inventory_api_url,
                 timeout=timeout,
-                account=(
-                    ServiceAccount(settings.inventory_api_url, *account, timeout=timeout)
-                    if account
-                    else None
-                ),
+                account=account_for(settings.inventory_api_url),
             ),
         )

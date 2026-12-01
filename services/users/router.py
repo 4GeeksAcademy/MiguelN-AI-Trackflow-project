@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from services.auth import service as auth_service
-from services.auth.dependencies import CurrentUser, get_current_user, is_admin
+from services.auth.dependencies import STAFF_ROLES, CurrentUser, is_admin, require_staff
+from services.core import rate_limit
 from services.core.errors import EmailAlreadyRegistered
 from services.core.security import verify_password
 from services.users import service as users_service
@@ -30,6 +31,15 @@ def _get_user_or_404(user_id: str) -> UserInDB:
             detail=f"User {user_id} not found",
         )
     return user
+
+
+def _require_self_or_staff(current_user: UserInDB, user_id: str) -> None:
+    """Reading an account: your own, or any account if you are TrackFlow staff."""
+    if current_user.id != user_id and current_user.role not in STAFF_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only act on your own account",
+        )
 
 
 def _require_self_or_admin(current_user: UserInDB, user_id: str) -> None:
@@ -80,7 +90,13 @@ def _ends_reset_links(before: UserInDB, after: UserInDB, payload: UserUpdate) ->
     )
 
 
-@router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    # Registration is public: limit scripted sign-ups (OWASP audit SEC-05).
+    dependencies=[Depends(rate_limit.per_address(rate_limit.REGISTER_PER_ADDRESS))],
+)
 def register_user(payload: UserCreate) -> UserResponse:
     """Public registration. Hashes the password and creates the linked profile.
 
@@ -96,21 +112,22 @@ def register_user(payload: UserCreate) -> UserResponse:
     return _to_response(user)
 
 
+# Every account's email, role and status: staff only. A customer account used to
+# be able to list them all (OWASP audit SEC-01).
 @router.get(
     "",
     response_model=list[UserResponse],
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_staff)],
 )
 def list_users() -> list[UserResponse]:
     return [_to_response(user) for user in users_service.list_users()]
 
 
-@router.get(
-    "/{user_id}",
-    response_model=UserResponse,
-    dependencies=[Depends(get_current_user)],
-)
-def get_user(user_id: str) -> UserResponse:
+@router.get("/{user_id}", response_model=UserResponse)
+def get_user(user_id: str, current_user: CurrentUser) -> UserResponse:
+    """Your own account, or any account for staff (403 before the lookup, so a
+    customer cannot probe which ids exist)."""
+    _require_self_or_staff(current_user, user_id)
     return _to_response(_get_user_or_404(user_id))
 
 

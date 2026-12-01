@@ -1,0 +1,337 @@
+{
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/openapi.json",
+   "auth": "NONE (framework)"
+  },
+  {
+   "method": "GET",
+   "path": "/docs",
+   "auth": "NONE (framework)"
+  },
+  {
+   "method": "GET",
+   "path": "/docs/oauth2-redirect",
+   "auth": "NONE (framework)"
+  },
+  {
+   "method": "GET",
+   "path": "/redoc",
+   "auth": "NONE (framework)"
+  },
+  {
+   "method": "POST",
+   "path": "/auth/login",
+   "auth": "NONE"
+  },
+  {
+   "method": "POST",
+   "path": "/auth/token",
+   "auth": "NONE"
+  },
+  {
+   "method": "GET",
+   "path": "/auth/me",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/auth/forgot-password",
+   "auth": "NONE"
+  },
+  {
+   "method": "POST",
+   "path": "/auth/reset-password",
+   "auth": "NONE"
+  },
+  {
+   "method": "POST",
+   "path": "/auth/change-password",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/users",
+   "auth": "NONE"
+  },
+  {
+   "method": "GET",
+   "path": "/users",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/users/{user_id}",
+   "auth": "token"
+  },
+  {
+   "method": "PUT",
+   "path": "/users/{user_id}",
+   "auth": "token"
+  },
+  {
+   "method": "DELETE",
+   "path": "/users/{user_id}",
+   "auth": "token"
+  },
+  {
+   "method": "GET",
+   "path": "/profiles/me",
+   "auth": "token"
+  },
+  {
+   "method": "PUT",
+   "path": "/profiles/me",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/suppliers",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/suppliers",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/suppliers/{supplier_id}",
+   "auth": "staff"
+  },
+  {
+   "method": "PATCH",
+   "path": "/suppliers/{supplier_id}/rate",
+   "auth": "staff"
+  },
+  {
+   "method": "PATCH",
+   "path": "/suppliers/{supplier_id}/status",
+   "auth": "staff"
+  },
+  {
+   "method": "DELETE",
+   "path": "/suppliers/{supplier_id}",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/api/incidents",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/api/incidents",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/api/incidents/summary",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/api/incidents/{incident_id}",
+   "auth": "staff"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/incidents/{incident_id}/status",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/inventory/products",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/inventory/products",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/inventory/products/inbound",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/inventory/products/outbound",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/inventory/products/{id}",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/inventory/orders",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/telemetry/events",
+   "auth": "NONE"
+  },
+  {
+   "method": "POST",
+   "path": "/telemetry/report",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/reporting/weekly-warehouse-client-performance",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/reporting/pipeline-runs/latest",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/reporting/pipeline-runs",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/tasks/{task_id}",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge/query",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/agent/query",
+   "auth": "token"
+  },
+  {
+   "method": "GET",
+   "path": "/agent/memory",
+   "auth": "token"
+  },
+  {
+   "method": "GET",
+   "path": "/agent/guardrails/summary",
+   "auth": "token"
+  },
+  {
+   "method": "GET",
+   "path": "/agent/runs/{run_id}",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/agent/chat/sessions",
+   "auth": "token"
+  },
+  {
+   "method": "POST",
+   "path": "/agent/chat/sessions/{session_id}/close",
+   "auth": "token"
+  },
+  {
+   "method": "WS",
+   "path": "/agent/chat/ws",
+   "auth": "in-handler (first frame or ?token=)"
+  },
+  {
+   "method": "POST",
+   "path": "/rfp/tickets",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/tickets",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/notifications/stream",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/tickets/{ticket_id}",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/rfp/tickets/{ticket_id}/sections/{department_id}/decision",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/tickets/{ticket_id}/document",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/tickets/{ticket_id}/document.md",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/rfp/tickets/{ticket_id}/trace",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/notifications/stream",
+   "auth": "staff"
+  },
+  {
+   "method": "GET",
+   "path": "/operations/alerts",
+   "auth": "staff"
+  },
+  {
+   "method": "POST",
+   "path": "/operations/alerts/{alert_id}/acknowledge",
+   "auth": "staff"
+  }
+ ],
+ "counts": {
+  "total": 59,
+  "NONE": 10,
+  "token": 14,
+  "staff": 34,
+  "ws": 1
+ },
+ "docs_status": 200,
+ "openapi_status": 200,
+ "security_headers_on_openapi": {
+  "strict-transport-security": null,
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "server": null,
+  "x-powered-by": null
+ },
+ "security_headers_on_404": {
+  "strict-transport-security": null,
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "server": null,
+  "x-powered-by": null
+ },
+ "cors_preflight_unknown_origin": {
+  "status": 400,
+  "acao": null
+ },
+ "cors_preflight_allowed_origin": {
+  "status": 200,
+  "acao": "http://localhost:3001",
+  "acac": "true"
+ }
+}

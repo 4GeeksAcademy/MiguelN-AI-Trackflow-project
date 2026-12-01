@@ -12,11 +12,12 @@ commercial team, and every question costs two model calls.
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from data.pipelines import rag
 from data.process.knowledge_base import KnowledgeBaseError
 from services.auth.dependencies import CurrentUser
+from services.core import rate_limit
 from services.knowledge.models import KnowledgeAnswer, KnowledgeQuestion
 
 logger = logging.getLogger("api.knowledge")
@@ -27,7 +28,13 @@ UNAVAILABLE = "The knowledge assistant is unavailable right now. Please try agai
 
 
 @router.post("/query", response_model=KnowledgeAnswer)
-def query_knowledge_base(body: KnowledgeQuestion, user: CurrentUser) -> KnowledgeAnswer:
+def query_knowledge_base(
+    body: KnowledgeQuestion, user: CurrentUser, request: Request
+) -> KnowledgeAnswer:
+    # Every question is a model call (OWASP audit SEC-05).
+    rate_limit.enforce(
+        rate_limit.ASSISTANT_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
+    )
     # A sync route: FastAPI runs it in its thread pool, so the blocking Qdrant
     # and model calls never stall the event loop.
     try:

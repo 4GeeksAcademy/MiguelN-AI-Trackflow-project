@@ -1,0 +1,53 @@
+# TrackFlow API as a systemd service on a hardened server (deploy/hardening/harden.sh).
+#
+# It runs as the service account trackflow-app (no login, no sudo), listens on
+# 127.0.0.1 behind the reverse proxy (deploy/caddy/Caddyfile), reads its secrets
+# from /etc/trackflow/trackflow.env (640 root:trackflow-app) and can write only
+# its data and log folders.
+#
+# Install:  sudo cp deploy/systemd/trackflow-api.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now trackflow-api
+# Code is deployed to /opt/trackflow/app with its virtualenv in .venv.
+
+[Unit]
+Description=TrackFlow API (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=trackflow-app
+Group=trackflow-app
+WorkingDirectory=/opt/trackflow/app
+EnvironmentFile=/etc/trackflow/trackflow.env
+# Writable state lives outside the code folder.
+Environment=DB_PATH=/var/lib/trackflow/suppliers.json
+Environment=AGENT_STORE_PATH=/var/lib/trackflow/agent_runs.sqlite
+Environment=AGENT_MEMORY_PATH=/var/lib/trackflow/agent_memory.sqlite
+Environment=AGENT_CHAT_PATH=/var/lib/trackflow/agent_chat.sqlite
+Environment=RFP_UPLOAD_DIR=/var/lib/trackflow/rfp
+# Loopback only; trust X-Forwarded-For from the local reverse proxy alone, so
+# rate limits and logs see the real client address.
+ExecStart=/opt/trackflow/app/.venv/bin/uvicorn services.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+# Files it creates are not world-readable.
+UMask=0027
+# Sandbox: no privilege escalation, read-only system, no home folders.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/trackflow /var/log/trackflow
+
+[Install]
+WantedBy=multi-user.target

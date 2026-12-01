@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from jose import jwt
 
 from services.auth import router as auth_router
@@ -143,10 +143,18 @@ def session_refusal(token: str) -> HTTPException:
     return refusal(lambda: get_current_user(token))
 
 
+def fake_request(address: str = "203.0.113.10") -> Request:
+    """The minimal request a sign-in handler reads: the caller's address (the
+    rate limit and the security log use it since the OWASP audit, SEC-05/08)."""
+    return Request(
+        {"type": "http", "method": "POST", "path": "/", "headers": [], "client": (address, 50000)}
+    )
+
+
 def signs_in(email: str, password: str) -> bool:
     """Whether `/auth/login` would issue a session for these credentials."""
     try:
-        auth_router.login(LoginRequest(email=email, password=password))
+        auth_router.login(LoginRequest(email=email, password=password), fake_request())
     except HTTPException:
         return False
     return True
