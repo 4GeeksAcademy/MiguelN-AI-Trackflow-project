@@ -199,11 +199,21 @@ def generate_answer(question: str, context: list[dict[str, Any]]) -> str:
     Called even when `context` is empty: the model then says the knowledge
     base has no relevant information, so every answer is a generated one.
     """
+    return complete(build_messages(question, context))
+
+
+def complete(messages: list[ChatCompletionMessageParam]) -> str:
+    """One generation call on prepared messages; the answer text, never empty.
+
+    `generate_answer` builds its messages with `build_messages`; the guarded
+    knowledge service (`services/knowledge/service.py`) builds its own, with every
+    external text enveloped, and sends them here.
+    """
     model, _, _ = get_rag_settings().generation_endpoint()
     try:
         response = _generation_client().chat.completions.create(
             model=model,
-            messages=build_messages(question, context),
+            messages=messages,
             temperature=GENERATION_TEMPERATURE,
         )
     except OpenAIError as error:

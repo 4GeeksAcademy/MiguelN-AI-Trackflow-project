@@ -131,7 +131,9 @@ def system_prompt(assignment: dict[str, Any]) -> str:
     dept = assignment["department_id"]
     return SYSTEM_TEMPLATE.format(
         department_name=assignment["department_name"],
-        client=assignment.get("client_name") or "a prospective client",
+        # The name is quoted from the RFP: it stays in the enveloped CLIENT block
+        # of the user message, never in the system prompt (NIST audit, SEC-25).
+        client="the client described in CLIENT",
         owner=assignment["owner"],
         tool=sections.TOOL_NAMES[dept],
         required="; ".join(assignment.get("required_elements") or []),
@@ -187,7 +189,8 @@ def build_user_message(
     previous: dict[str, Any] | None,
 ) -> str:
     parts = [
-        "CLIENT (from the Part 1 metadata)\n" + client_facts(assignment),
+        "CLIENT (from the Part 1 metadata)\n"
+        + llm.envelope("rfp_metadata", client_facts(assignment)),
         "PART 1 ANALYSIS (from the client's RFP)\n"
         + llm.envelope("rfp_analysis", analysis_text(assignment)),
         "RATE CARD\n" + assignment["rate_card"],
@@ -203,7 +206,13 @@ def build_user_message(
             if reviewed
             else f"YOUR PREVIOUS DRAFT (attempt {previous.get('iteration')})"
         )
-        parts.append(heading + "\n" + json.dumps(previous.get("draft") or {}, ensure_ascii=False))
+        parts.append(
+            heading
+            + "\n"
+            + llm.envelope(
+                "previous_draft", json.dumps(previous.get("draft") or {}, ensure_ascii=False)
+            )
+        )
         parts.append(
             (
                 "WHAT TO FIX"

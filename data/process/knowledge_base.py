@@ -80,6 +80,14 @@ class RagConfigurationError(KnowledgeBaseError):
     """A required RAG setting is missing or contradictory."""
 
 
+class ModelCallsPaused(KnowledgeBaseError):
+    """The AI kill switch is on (`AI_MODEL_CALLS_ENABLED=false`): no model is called.
+
+    Raised where every model call gets its endpoint and key, so nothing - a
+    route, a background RFP task, a CLI - reaches a model while it is on.
+    """
+
+
 _OPTIONAL_TEXT_SETTINGS: Final = (
     "qdrant_api_key",
     "llm_base_url",
@@ -120,6 +128,9 @@ class RagSettings(BaseSettings):
 
     llm_timeout_seconds: float = Field(default=MODEL_TIMEOUT_SECONDS, gt=0, le=600)
 
+    # The AI kill switch (NIST audit; services/core/ai_switch.py is the HTTP side).
+    ai_model_calls_enabled: bool = True
+
     @field_validator(*_OPTIONAL_TEXT_SETTINGS, mode="before")
     @classmethod
     def blank_is_unset(cls, value: Any) -> Any:
@@ -144,8 +155,13 @@ class RagSettings(BaseSettings):
             )
         return self
 
+    def ensure_model_calls_enabled(self) -> None:
+        if not self.ai_model_calls_enabled:
+            raise ModelCallsPaused("Model calls are paused (AI_MODEL_CALLS_ENABLED=false)")
+
     def embedding_endpoint(self) -> tuple[str, str | None, str]:
         """(model, base URL, API key) for embeddings."""
+        self.ensure_model_calls_enabled()
         if not self.embedding_model:
             raise RagConfigurationError("EMBEDDING_MODEL is not set")
         key = self.embedding_api_key or self.llm_api_key
@@ -159,6 +175,7 @@ class RagSettings(BaseSettings):
 
     def generation_endpoint(self) -> tuple[str, str | None, str]:
         """(model, base URL, API key) for answer generation."""
+        self.ensure_model_calls_enabled()
         if not self.generation_model:
             raise RagConfigurationError("GENERATION_MODEL is not set")
         if self.llm_api_key is None:
@@ -166,18 +183,39 @@ class RagSettings(BaseSettings):
         return self.generation_model, self.llm_base_url, self.llm_api_key.get_secret_value()
 
 
+def describe_settings_error(error: ValidationError) -> str:
+    """Each failing setting and why, never its value.
+
+    pydantic's own message quotes the rejected input, and for a check on the whole
+    model (`models_are_distinct`) that input is every setting read from `.env`,
+    `LLM_API_KEY` included. The router logs this error, so it must name fields
+    only (NIST audit, the same rule as `services/core/config.py`).
+    """
+    problems = []
+    for item in error.errors(include_input=False, include_url=False, include_context=False):
+        name = ".".join(str(part) for part in item["loc"]).upper() or "RAG SETTINGS"
+        problems.append(f"{name}: {item['msg']}")
+    return "; ".join(problems)
+
+
 @lru_cache(maxsize=1)
 def get_rag_settings() -> RagSettings:
     try:
         return RagSettings()
     except ValidationError as error:
-        raise RagConfigurationError(f"Invalid RAG settings: {error}") from error
+        # `from None`: the chained pydantic error would print the values again.
+        raise RagConfigurationError(
+            f"Invalid RAG settings - {describe_settings_error(error)}"
+        ) from None
 
 
 @lru_cache(maxsize=1)
 def get_qdrant_client() -> QdrantClient:
     settings = get_rag_settings()
-    api_key = settings.qdrant_api_key.get_secret_value() if settings.qdrant_api_key else None
+    # An empty QDRANT_API_KEY (Compose passes one when the .env has none) means no key.
+    api_key = (
+        (settings.qdrant_api_key.get_secret_value() or None) if settings.qdrant_api_key else None
+    )
     return QdrantClient(url=settings.qdrant_url, api_key=api_key, timeout=QDRANT_TIMEOUT_SECONDS)
 
 

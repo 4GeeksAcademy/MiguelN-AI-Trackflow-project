@@ -33,7 +33,7 @@ import logging
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from services.agent import runner
 from services.agent.chat.router import router as chat_router
@@ -51,7 +51,7 @@ from services.agent.models import (
 )
 from services.agent.tracing import get_trace_store, utc_iso
 from services.auth.dependencies import CurrentUser
-from services.core import rate_limit
+from services.core import ai_switch, rate_limit
 from services.users.models import UserInDB
 
 logger = logging.getLogger("api.agent")
@@ -73,12 +73,12 @@ def require_staff(user: UserInDB) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, STAFF_ONLY)
 
 
-@router.post("/query", response_model=AgentAnswer)
+@router.post(
+    "/query", response_model=AgentAnswer, dependencies=[Depends(ai_switch.require_model_calls)]
+)
 def query_agent(body: AgentQuestion, user: CurrentUser, request: Request) -> AgentAnswer:
     # Every question is a model call (OWASP audit SEC-05).
-    rate_limit.enforce(
-        rate_limit.ASSISTANT_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
-    )
+    rate_limit.enforce_assistant(user.id, address=rate_limit.client_address(request))
     # A sync route: FastAPI runs it in its thread pool, so the blocking Qdrant
     # and model calls inside the graph never stall the event loop.
     try:

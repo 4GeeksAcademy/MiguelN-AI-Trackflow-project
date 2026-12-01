@@ -91,6 +91,123 @@ The embeddings and generation models are configured in `.env` (see `.env.example
 
 ---
 
+## AI security: where a language model receives external input
+
+_Mapped on 2026-11-30 as the first step of the NIST audit (ticket: `lead-instr.png` and `stages-todo.png`; briefing: [AI-integration-secure-practices.md](./AI-integration-secure-practices.md)), and updated the same day after the fixes. The findings, the six NIST functions and the roadmap are in the [NIST AI-security report](./docs/security/nist-ai-report.md); every stored text a model reads back is in [indirect prompt injection](./docs/security/indirect-prompt-injection.md)._
+
+This section lists every place in the code that calls a language model, and every text from outside that call that reaches it. Such text can try to change what the model does (prompt injection). It also leaves TrackFlow: every call below goes to a third party, the 4Geeks LiteLLM gateway (`LLM_BASE_URL`), with the same `LLM_API_KEY`.
+
+The components themselves, with an owner for each and who controls what when a third party provides the model, are in the [AI systems inventory](./docs/security/ai-inventory.md).
+
+The briefing (§2) sets the legal frame. **GDPR** applies in Spain and the EU, and a breach that puts people at risk must be reported to the AEPD within 72 hours. **CCPA/CPRA** applies in California. The data they restrict most: recipients' (B2C) contact details and addresses, and brands' (B2B) contract and volume data.
+
+### Map
+
+Solid arrows: a person types the text (direct injection). Dashed arrows: the text was stored earlier and is read back (indirect injection). Before the audit, `/knowledge/query` had no guard at all. It now goes through the same guards as the agent (SEC-24), so every path below is guarded.
+
+```mermaid
+flowchart LR
+  subgraph SRC["External input"]
+    direction TB
+    MSG["Customer or staff message<br/>LLM-01 to LLM-04"]
+    CMT["Approver's review comment<br/>LLM-05"]
+    KB[("Knowledge-base chunks<br/>LLM-06")]
+    RFP[("RFP PDF from a prospective client<br/>LLM-07, LLM-08")]
+    ORD[("Order records, helpdesk CSV<br/>LLM-09")]
+    MEM[("Approved team memories<br/>LLM-10")]
+    MCP[("MCP tool results: incidents, inventory<br/>LLM-11, LLM-12")]
+  end
+
+  subgraph KQ["POST /knowledge/query (any account)"]
+    RAG["Guarded RAG answer<br/>services/knowledge/service.py"]
+  end
+
+  subgraph AG["Support agent: POST /agent/query, WS /agent/chat/ws (any account)"]
+    direction TB
+    CLS["Memory reply classifier"]
+    PLAN["Planner"]
+    RESP["Answer: respond.generate_response"]
+  end
+
+  subgraph RW["RFP workflow (staff only)"]
+    direction TB
+    INT["Intake agents x5"]
+    DRF["Proposal generators,<br/>relevance judge, compliance reviewer"]
+  end
+
+  EMB["Embeddings model<br/>LLM-13"]
+
+  MSG --> RAG
+  MSG --> CLS & PLAN & RESP
+  CMT --> DRF
+  KB -.-> RAG
+  KB -.-> RESP
+  KB -.-> DRF
+  RFP -.-> INT
+  INT -.->|"handoff: quotes, analyses"| DRF
+  ORD -.-> RESP
+  MEM -.-> RESP
+  MCP -.-> RESP
+  MSG --> EMB
+  KB -.-> EMB
+  MEM -.-> EMB
+
+```
+
+### A message someone types (direct injection)
+
+| ID | Text | Reaches | Entry point, and who can use it | Protection today |
+| --- | --- | --- | --- | --- |
+| LLM-01 | The question (1-1000 characters) | `rag.complete` ([rag.py:205](./data/pipelines/rag.py#L205)), through the guarded service ([service.py:98](./services/knowledge/service.py#L98)) | `POST /knowledge/query`: any signed-in account, customers included; 30 a minute and 300 a day per account | **Since SEC-24**, the agent's guards:<br>• the input guard first ([service.py:88](./services/knowledge/service.py#L88)): instruction changes, unreadable messages and a customer's personal tasks are refused with no retrieval and no model call;<br>• chunks sanitized, then the question and every chunk enveloped, with the RAG rules plus the instruction hierarchy in the system message ([service.py:76](./services/knowledge/service.py#L76));<br>• the output guard ([service.py:113](./services/knowledge/service.py#L113));<br>• events recorded. |
+| LLM-02 | The message | The planner ([planner.py:360](./services/agent/planner.py#L360)) | `POST /agent/query` and `WS /agent/chat/ws`: any signed-in account, customers as customer sessions. The local CLI `npm run agent` is staff by default. | `guard_input` first ([nodes.py:126](./services/agent/nodes.py#L126)). Enveloped as `customer_message` ([planner.py:215](./services/agent/planner.py#L215)). A customer's plan keeps only the knowledge base (`restrict_plan`, [planner.py:311](./services/agent/planner.py#L311)). |
+| LLM-03 | The message | The answer, `respond.generate_response` ([respond.py:364](./services/agent/respond.py#L364); streamed at [respond.py:383](./services/agent/respond.py#L383)) | As LLM-02 | `guard_input`, then the envelope, then `validate_output` before anyone reads the answer ([nodes.py:479](./services/agent/nodes.py#L479)). Customers get no tokens before that check (SEC-06). |
+| LLM-04 | The reply to a pending memory proposal, and the proposal's text | The memory reply classifier ([classifier.py:146](./services/agent/memory/classifier.py#L146)) | As LLM-02. Staff only in practice: customers never get a proposal. | `guard_input` runs first. Code takes the decision (`decide()`: confidence of at least 0.8, and the quoted span must be in the message). The reply and the proposal are enveloped since SEC-27 ([classifier.py:101](./services/agent/memory/classifier.py#L101)). |
+| LLM-05 | An approver's comment asking for changes | The section generator, in a revision round ([generators.py:457](./data/pipelines/rfp_intake/proposal/agents/generators.py#L457)) | `POST /rfp/tickets/{id}/sections/{department}/decision`: only the department's approver (`RFP_APPROVERS`) | Enveloped as `review_comment` ([generators.py:242](./data/pipelines/rfp_intake/proposal/agents/generators.py#L242)). The revised section goes through the same code checks and evaluators as a first draft. |
+
+### A document read back from storage (indirect injection)
+
+| ID | Text, and who writes it | Reaches | Protection today |
+| --- | --- | --- | --- |
+| LLM-06 | Knowledge-base chunks from the Qdrant collection `trackflow_knowledge`, indexed from `docs/company-knowledge-base/` by `npm run rag:setup`. Qdrant requires `QDRANT_API_KEY` once it is set (SEC-28); its port is bound to 127.0.0.1. | LLM-01, LLM-03, proposal drafting (LLM-08) | On every path, instructions are removed and a chunk made mostly of instructions is dropped (`sanitize_passages`), then the rest is enveloped:<br>• the agent ([nodes.py:452](./services/agent/nodes.py#L452));<br>• the knowledge service (SEC-24);<br>• proposal drafting ([knowledge.py:91](./data/pipelines/rfp_intake/proposal/knowledge.py#L91), SEC-26). |
+| LLM-07 | The RFP PDF, written by a company outside TrackFlow and converted to Markdown. Entry: `POST /rfp/tickets`, staff only. | The five intake agents: [classifier](./data/pipelines/rfp_intake/agents/classifier.py#L136), [metadata](./data/pipelines/rfp_intake/agents/metadata.py#L244), [orchestrator](./data/pipelines/rfp_intake/agents/orchestrator.py#L169), [workers](./data/pipelines/rfp_intake/agents/workers.py#L168), [synthesizer](./data/pipelines/rfp_intake/agents/synthesizer.py#L217) | **Since SEC-26**, cleaned at conversion by `sanitize_document` ([graph.py:140](./data/pipelines/rfp_intake/graph.py#L140)), before any agent reads it:<br>• text aimed at an AI is removed;<br>• a document made mostly of instructions is discarded without a model call;<br>• real requirements that sound like commands are kept.<br>Then enveloped as `rfp_document`. Every output is a forced tool call, checked by Pydantic and then by code: values must be verbatim quotes, and figures may not be invented. |
+| LLM-08 | The intake handoff: the RFP analysis (model output over LLM-07) and client facts quoted from the PDF (client name, deadline, budget). Also KB chunks and earlier drafts. Runs as a background task after the upload. | The section generators, the relevance judge ([relevance.py:185](./data/pipelines/rfp_intake/proposal/agents/relevance.py#L185)) and the compliance reviewer ([compliance.py:139](./data/pipelines/rfp_intake/proposal/agents/compliance.py#L139)) | **Since SEC-25**:<br>• the analysis, the client facts ([generators.py:192](./data/pipelines/rfp_intake/proposal/agents/generators.py#L192)), the KB chunks and earlier drafts are all enveloped;<br>• no RFP text goes into a system prompt ([generators.py:136](./data/pipelines/rfp_intake/proposal/agents/generators.py#L136)).<br>Code checks every output against the rate card, the source figures, the SLA and the five proposal guidelines. |
+| LLM-09 | Order records from the helpdesk export (`AGENT_ORDERS_PATH`), including incident descriptions that customers wrote | LLM-03 | Read-only, and every row is validated. A customer sees only orders whose `customer_email` is their account's email ([orders.py:187](./services/agent/guardrails/orders.py#L187)). Sanitized, then enveloped as `customer_orders`. |
+| LLM-10 | Team memories, written from staff messages and stored only after a staff member approves them | LLM-03 | A memory that reads like an instruction is refused when written. When read back, memories are sanitized (`sanitize_memories`) and enveloped as `team_memory`. Customers recall only `carrier_rule` and `recurring_incident` memories. |
+
+### MCP tool results (indirect injection)
+
+| ID | Tool, and who writes the data | Reaches | Protection today |
+| --- | --- | --- | --- |
+| LLM-11 | `get_incident` and `search_incidents`: incident titles and descriptions. They are written by staff, by MCP clients holding `incidents:create`, or imported from the helpdesk CSV. | LLM-03, through `lookup_ticket_mcp` ([nodes.py:255](./services/agent/nodes.py#L255)) | Staff sessions only: a customer's planner cannot choose a lookup. The agent may call only the three read tools ([mcp_client.py:52](./services/agent/tools/mcp_client.py#L52)), with an OAuth token scoped `incidents:read inventory:read`. A failed lookup becomes a fixed text and is never shown to the model. Code formats the results ([passages.py:49](./services/agent/tools/passages.py#L49)), then they are sanitized and enveloped as `incident_manager`. |
+| LLM-12 | `query_inventory`: product names and SKUs, written by staff | LLM-03, through `lookup_stock_mcp` ([nodes.py:262](./services/agent/nodes.py#L262)) | As LLM-11, enveloped as `inventory_manager`. The MCP server refuses any write to inventory. |
+
+### Embeddings
+
+| ID | Text | Reaches | Note |
+| --- | --- | --- | --- |
+| LLM-13 | Every question (LLM-01, LLM-03 and the proposal's knowledge queries), the KB documents when indexed, and team memories at recall ([store.py:398](./services/agent/memory/store.py#L398)) | The embeddings model, through `embed()` ([knowledge_base.py:376](./data/process/knowledge_base.py#L376)) | An embeddings model does not follow instructions, so this is not an injection path. It is a disclosure path: any personal data in a question goes to the provider. |
+
+### The other direction: model output that triggers an action
+
+The ticket also asks for a check on model output before it runs. These are the places where model output triggers something:
+
+- The planner's tool calls choose the sources. They are validated, and an unusable plan falls back to the knowledge base.
+- The RFP agents and generators return forced tool calls, checked by Pydantic and then by code.
+- The MCP server (`:8100`) takes tool calls from any OAuth client, outside LLM clients included. Arguments are validated, every tool needs its scope, inventory is read-only, and every call is logged. `create_incident` writes; a person can discard a wrong incident. Since SEC-29, `update_incident_status` refuses the final statuses `resolved` and `discarded` with `human_confirmation_required` ([incidents.py:142](./mcps/trackflow_tools/tools/incidents.py#L142)): an incident in either status can never be reopened, so a person makes that change in the backoffice.
+- No component generates code or SQL that gets run.
+
+### Gaps found while mapping, and their fixes
+
+All five were fixed in the same cycle. The proof is in the [NIST report](./docs/security/nist-ai-report.md) §5 and §10, and in `npm run security:ai` and `npm run security:ai:probe`.
+
+1. **LLM-01 bypassed the agent's whole harness.** Fixed by SEC-24: `services/knowledge/service.py` puts the agent's input guard, isolation, envelopes and output guard around the RAG answer.
+2. **LLM-08 put text from an outside PDF into the prompt without an envelope.** Fixed by SEC-25: every external field is enveloped, and no RFP text goes into a system prompt.
+3. **LLM-07 enveloped the RFP but left instructions in it.** Fixed by SEC-26: `isolation.sanitize_document`. The guard modules moved to `packages/shared/trackflow_shared/guardrails/`, so the RFP pipeline uses the same rules as the agent.
+4. **LLM-04 did not envelope the user's reply.** Fixed by SEC-27.
+5. **Anything that reached Qdrant could rewrite the knowledge base** (LLM-06). Fixed in configuration by SEC-28: Compose requires `QDRANT_API_KEY` once it is set in `.env`. An integrity check of the chunks is on the roadmap.
+
+---
+
 ## Milestones (reference)
 
 | Milestone | Focus        | Typical deliverables                        |

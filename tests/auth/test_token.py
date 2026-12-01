@@ -240,7 +240,7 @@ def test_startup_refuses_a_signing_secret_shorter_than_32_characters(length, acc
     config.get_settings.cache_clear()
 
     if accepted:
-        assert config.get_settings().jwt_secret_key == "k" * length
+        assert config.get_settings().jwt_secret_key.get_secret_value() == "k" * length
     else:
         with pytest.raises(config.ConfigurationError, match="JWT_SECRET_KEY"):
             config.get_settings()

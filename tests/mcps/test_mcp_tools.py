@@ -77,17 +77,39 @@ def test_create_update_and_check_an_incident_through_the_lifecycle_endpoint(harn
 def test_a_move_the_lifecycle_forbids_is_refused_with_the_services_reason(harness):
     async def scenario(h: McpHarness):
         created = structured(await h.call(EVERYTHING, "create_incident", VALID_INCIDENT))
-        return await h.call(
-            EVERYTHING,
-            "update_incident_status",
-            {"incident_id": created["id"], "status": "resolved"},
-        )
+        update = {"incident_id": created["id"], "status": "in_progress"}
+        await h.call(EVERYTHING, "update_incident_status", update)
+        return await h.call(EVERYTHING, "update_incident_status", {**update, "status": "open"})
 
     payload = error_of(harness.run(scenario))
 
     assert payload["error"] == "invalid_status_transition"
     assert payload["field"] == "status"
-    assert "in_progress" in payload["message"]  # the Incidents Manager names the allowed moves
+    assert "resolved" in payload["message"]  # the Incidents Manager names the allowed moves
+
+
+@pytest.mark.parametrize("final", ["resolved", "discarded"])
+def test_a_final_status_needs_a_person_and_never_reaches_the_service(harness, final):
+    async def scenario(h: McpHarness):
+        created = structured(await h.call(EVERYTHING, "create_incident", VALID_INCIDENT))
+        update = {"incident_id": created["id"], "status": "in_progress"}
+        await h.call(EVERYTHING, "update_incident_status", update)
+        refused = await h.call(EVERYTHING, "update_incident_status", {**update, "status": final})
+        checked = structured(
+            await h.call(EVERYTHING, "get_incident", {"incident_id": created["id"]})
+        )
+        return refused, checked
+
+    refused, checked = harness.run(scenario)
+
+    payload = error_of(refused)
+    assert payload["error"] == "human_confirmation_required"
+    assert payload["status"] == final
+    assert "backoffice" in payload["message"]
+    assert checked["status"] == "in_progress"  # nothing changed
+    last = [r for r in harness.sink.records if r["tool"] == "update_incident_status"][-1]
+    assert last["upstream"] == []  # refused before any call to the Incidents Manager
+    assert last["error"] == "human_confirmation_required"
 
 
 def test_updating_an_unknown_incident_is_not_found(harness):

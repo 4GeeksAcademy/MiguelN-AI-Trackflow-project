@@ -19,6 +19,8 @@ x-backend-environment: &backend-environment
   # Knowledge-base vector store (Milestone 7, RAG). Same COMPOSE_ alias pattern:
   # the host .env points QDRANT_URL at localhost, Compose at the `qdrant` service.
   QDRANT_URL: ${COMPOSE_QDRANT_URL:-http://qdrant:6333}
+  # The same key the `qdrant` service below requires (NIST audit, SEC-28).
+  QDRANT_API_KEY: ${QDRANT_API_KEY:-}
   # The 4Geeks embeddings and generation models (OpenAI-compatible API). Empty
   # values count as unset: the API still starts, and /knowledge/query answers 503.
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
@@ -220,10 +222,16 @@ services:
   # `trackflow_knowledge` that data/process setup() builds from
   # docs/company-knowledge-base/. The image is pinned to the qdrant-client
   # version in uv.lock (1.20); the client warns when they drift apart.
-  # Published on 127.0.0.1 only: no API key is set on this instance. The image
-  # ships no curl/wget, hence the bash /dev/tcp probe.
+  # Published on 127.0.0.1 only. With QDRANT_API_KEY set in the root .env every
+  # request needs it (NIST audit, SEC-28: anything that can write to the
+  # collection can plant text the models read); left empty, the instance stays
+  # open as before - checked on this image on 2026-11-30 (empty: 200 without a
+  # key; set: 401 without it or with a wrong one). The image ships no curl/wget,
+  # hence the bash /dev/tcp probe, which needs no key.
   qdrant:
     image: qdrant/qdrant:v1.20.0
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-}
     ports:
       - "127.0.0.1:6333:6333" # REST API and web dashboard (/dashboard)
       - "127.0.0.1:6334:6334" # gRPC

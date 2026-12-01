@@ -18,6 +18,7 @@ from trackflow_shared.incidents import (
     IncidentOrigin,
     IncidentStatus,
     allowed_transitions_from,
+    is_final_status,
     normalize_reference,
 )
 
@@ -57,6 +58,13 @@ def lifecycle_text() -> str:
 
 
 assert set(ALLOWED_TRANSITIONS) == set(IncidentStatus)  # every status has its moves
+
+# Final statuses can never be left again, so moving an incident into one is
+# irreversible: an MCP client - often a model acting for someone - may propose
+# it, but only a person makes it, in the backoffice (NIST audit, SEC-29;
+# briefing §5). Derived from the shared lifecycle, so a new final status is
+# covered without touching this file.
+HUMAN_ONLY_STATUSES: Final = frozenset(s for s in IncidentStatus if is_final_status(s))
 
 IncidentId = Annotated[
     str,
@@ -131,6 +139,15 @@ def register(mcp: FastMCP, incidents: IncidentsApi) -> list[str]:
         incident_id: IncidentId,
         status: Annotated[IncidentStatus, Field(description="The status to move the incident to.")],
     ) -> Incident:
+        if status in HUMAN_ONLY_STATUSES:
+            raise ToolFailure(
+                ErrorCode.HUMAN_CONFIRMATION_REQUIRED,
+                f"Moving an incident to '{status.value}' cannot be undone, so it needs a "
+                "person: a staff member does it in the TrackFlow backoffice (Incidents). "
+                "Nothing was changed.",
+                incident_id=incident_id,
+                status=status.value,
+            )
         return parse(Incident, incidents.update_status(incident_id, status.value), SERVICE)
 
     mcp.tool(
@@ -141,12 +158,17 @@ def register(mcp: FastMCP, incidents: IncidentsApi) -> list[str]:
             "Move an incident along its lifecycle through the Incidents Manager's lifecycle "
             "endpoint (`PATCH /api/incidents/{incident_id}/status`). Allowed moves: "
             f"{lifecycle_text()}. Moving to the status it already has is refused too. "
+            "A final status ("
+            + ", ".join(sorted(s.value for s in HUMAN_ONLY_STATUSES))
+            + ") can never be left again, so this tool refuses it with "
+            "human_confirmation_required: a person makes that change in the backoffice. "
             "Returns the updated incident.",
-            use_when="work on an incident starts, it is solved, or it is dropped. To act on a "
+            use_when="work on an incident starts. To act on a "
             "helpdesk reference ('ticket 482'), call get_incident first to obtain its `id`.",
             errors=(
                 ErrorCode.INCIDENT_NOT_FOUND,
                 ErrorCode.INVALID_STATUS_TRANSITION,
+                ErrorCode.HUMAN_CONFIRMATION_REQUIRED,
                 ErrorCode.UPSTREAM_UNAVAILABLE,
             ),
         ),
