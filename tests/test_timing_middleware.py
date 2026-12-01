@@ -1,5 +1,7 @@
 import logging
 
+from tests.auth_support import as_staff
+
 
 def _timing_messages(caplog):
     return [
@@ -8,6 +10,7 @@ def _timing_messages(caplog):
 
 
 def test_timing_logs_route_template_and_status_without_query_values(client, caplog):
+    as_staff(client)  # the incident routes are staff-only (SEC-02)
     with caplog.at_level(logging.INFO, logger="api.timing"):
         response = client.get("/api/incidents?status=not-a-status")
 
@@ -20,6 +23,7 @@ def test_timing_logs_route_template_and_status_without_query_values(client, capl
 
 
 def test_timing_logs_successful_response(client, caplog):
+    as_staff(client)
     with caplog.at_level(logging.INFO, logger="api.timing"):
         response = client.get("/api/incidents/summary")
 
@@ -32,6 +36,8 @@ def test_timing_logs_successful_response(client, caplog):
 
 def test_timing_logs_unhandled_failure_as_500(raw_client, monkeypatch, caplog):
     from services.incidents import service
+
+    as_staff(raw_client)
 
     def fail_list(**kwargs):
         raise RuntimeError("synthetic timing failure")

@@ -10,9 +10,10 @@ Failures leave this module as exceptions - `IncidentNotFound` from here,
 decides what they become on the wire.
 """
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import TypeAdapter
 
+from services.auth.dependencies import require_staff
 from services.core.errors import IncidentNotFound
 from services.incidents import service
 from services.incidents.models import (
@@ -29,7 +30,13 @@ from services.incidents.models import (
 )
 from services.incidents.read_cache import incident_read_cache
 
-router = APIRouter(prefix="/api/incidents", tags=["incidents"])
+# Staff only (admin/manager), reads included: the incident log is internal, and a
+# status change is a write. No token is 401, a customer account 403. The MCP
+# server calls these routes with its own staff service account, so its OAuth
+# scopes cannot be sidestepped by calling the API directly (OWASP audit SEC-02).
+router = APIRouter(
+    prefix="/api/incidents", tags=["incidents"], dependencies=[Depends(require_staff)]
+)
 _INCIDENT_RESPONSE_LIST = TypeAdapter(list[IncidentResponse])
 
 

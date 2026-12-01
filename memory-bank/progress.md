@@ -1,6 +1,64 @@
 # Development Progress
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
+
+## Update 2026-11-30 - Security: server hardening and the OWASP Top 10 audit, critical vulnerabilities fixed
+
+Goals accomplished.
+- **Ticket:** `lead-instr.png` + `stages-todo.png` (server hardening → OWASP Top 10 audit → remediation), guided by the briefing `AI-integration-secure-practices.md` (§3 inventory, §4 injection cases, §5 irreversible actions, §7 audit scope). Branch `feature/owasp-top10-audit`, audited commit `189cb3c`.
+- **Decided with the developer:**
+  - hardening as a script, proven on a throwaway Ubuntu 24.04 server (no production server exists);
+  - customers (self-registered, `user`) keep only their own account, the support assistant and the knowledge base, and everything else is staff-only;
+  - the incident routes become staff-only, with the MCP server signing in;
+  - for the Mac, the commands are written down and the developer runs the sudo part;
+  - the report uses OWASP 2025 IDs with a 2021 column.
+- **Baseline first:** `docs/security/baseline-2026-11-30.md`, evidence in `audit/security/before/` (route inventory, npm/pip audits, the Mac's state).
+- **Phase 1, server hardening** (`docs/security/hardening.md`):
+  - `deploy/hardening/harden.sh`: ops user `trackflow` with SSH key and sudo-with-password; service user `trackflow-app` with no login; root locked; the sshd drop-in `10-trackflow-hardening.conf` (beats cloud-init's 50-); the folders `/opt`, `/etc`, `/var/lib`, `/var/log/trackflow`; ufw 22-limited/80/443.
+  - `check.sh` and `test/prove.sh`: before 16 failed checks and root logs in with a password; after all pass, root is denied, and only 22/80/443 are reachable.
+  - `deploy/caddy/Caddyfile` (TLS, HSTS, docs hidden) and `deploy/systemd/trackflow-api.service`.
+  - Docker images run as non-root (`app` 10001, `node`); every Compose port is on 127.0.0.1; local Next/Flask servers bind 127.0.0.1.
+  - `macos-workstation.sh --check/--apply`.
+- **Phase 2, audit:** `docs/security/owasp-top10-audit.md`. Ten categories × backend/frontend/agent lanes, applies or doesn't, file:line evidence, findings register SEC-01..SEC-23, owners, GDPR/CCPA-CPRA, briefing §4 and §5.
+- **Phase 3, remediation** (every critical fixed, before/after in `audit/security/`):
+  - SEC-01: customer accounts reached internal data → `require_staff` on suppliers, inventory, reporting, `GET /users`, telemetry report and tasks; `GET /users/{id}` self-or-staff.
+  - SEC-02: incidents had no auth → staff-only, and the MCP `IncidentsApi` signs in (`_SignedInService`).
+  - SEC-03: the server (Phase 1).
+  - SEC-04: `next` 16.2.7 critical → 16.4.6 + `npm audit fix`.
+  - High:
+    - SEC-05: rate limits (`services/core/rate_limit.py`);
+    - SEC-06: customers no longer get unvalidated chat tokens;
+    - SEC-07: backoffice `StaffGate` + `lib/access.ts`;
+    - SEC-12: TLS via Caddy.
+  - Medium:
+    - SEC-08: `api.security` events;
+    - SEC-09: security headers (`SecurityMiddleware`, `next.config.ts`);
+    - SEC-10: 4 Python packages patched with `uv lock --upgrade-package`;
+    - SEC-22: the briefing's carrier directive planted in data is now removed by two isolation patterns (0 false positives over 8,984 texts).
+  - A regression found while updating the docs and fixed: the backoffice incidents service called the API without a token (`requestApi` → `requestAuthenticatedApi`).
+- **Proof:**
+  - `audit/security/probe.py`: 20 open items on `189cb3c` → 0;
+  - the new security tests: 30 failures on `189cb3c` → 64 passes;
+  - route inventory: unauthenticated 17 → 10 (6 public by design + 4 docs), staff-only 11 → 34;
+  - npm critical/high 1/8 and 1/6 → 0/0;
+  - Python advisories 11 → 3 (python-jose/ecdsa, no fix released).
+- **Verification:**
+  - backend full suite **2557 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before);
+  - Jest website 170, backoffice 411;
+  - `tsc` and ESLint clean in both apps;
+  - ruff clean on the changed files; mypy clean except the known pydantic-settings false positive;
+  - `caddy validate` and `systemd-analyze verify` pass;
+  - images built and checked non-root.
+- **Environment:** Docker Desktop must be started for `prove.sh` and the image checks (CLI at `/Applications/Docker.app/Contents/Resources/bin`). The full pytest run needs `DYLD_LIBRARY_PATH=.venv/lib/python3.14/site-packages/sklearn/.dylibs` with `.venv/bin/python` (XGBoost).
+
+Still missing / next goals.
+1. **The developer:** run `deploy/hardening/macos-workstation.sh --apply`, turn off File Sharing/Screen Sharing/AirPlay in System Settings, then save `--check` as `audit/security/after/macos-workstation.txt` (SEC-11).
+2. **The developer:** promote the MCP service account to manager (`uv run seed-user --email mcp-inventory@trackflow.com --role manager`); otherwise the MCP tools answer `upstream_auth_failed`.
+3. Existing Docker volumes from the root images: one-time `chown` (docs/DOCKER-DEV.md).
+4. Open findings (docs/security/owasp-top10-audit.md §7): python-jose → PyJWT (SEC-10), Tailwind CDN (SEC-13), Postgres `verify-full` (SEC-14), httpOnly cookie + CSP (SEC-15, SEC-21), drop `?token=` on the chat socket (SEC-16), CI scanning/SBOM (SEC-19), alerting on security events (SEC-20), a narrower MCP role (SEC-23); rate limits in Redis before running several workers.
+5. When a server exists: run `harden.sh` on it and keep its `check.sh` output; add the production origins to CORS.
+6. Commit when asked (AGENTS.md workflow). The staged deletions of `lead-instr.png` / `stages-todo.png` predate this work and need a decision.
+
 
 ## Update 2026-11-29 - `main` merged into `feature/websocket-chat`; the chat now runs customers as customers
 

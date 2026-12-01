@@ -51,6 +51,7 @@ from services.agent.chat.store import ChatSession, get_chat_store
 from services.agent.guardrails.session import Session, audience_for_role
 from services.agent.memory.store import get_memory_store
 from services.auth.dependencies import CurrentUser, is_admin, user_from_token
+from services.core import rate_limit
 from services.core.security import decode_access_token
 from services.users.models import UserInDB
 
@@ -84,8 +85,11 @@ def chat_hubs(app: FastAPI) -> ChatHubs:
 
 @router.post("/sessions", response_model=ChatSessionView, status_code=status.HTTP_201_CREATED)
 def create_chat_session(
-    user: CurrentUser, body: ChatSessionCreate | None = None
+    user: CurrentUser, request: Request, body: ChatSessionCreate | None = None
 ) -> ChatSessionView:
+    rate_limit.enforce(
+        rate_limit.ASSISTANT_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
+    )
     conversation_id = get_memory_store().ensure_conversation(None, user.id)
     session = get_chat_store().create_session(
         conversation_id, user_id=user.id, client_id=None if body is None else body.client_id
@@ -205,7 +209,16 @@ async def chat_socket(websocket: WebSocket) -> None:
         await websocket.send_json(snapshot)
         writer = asyncio.create_task(_write(websocket, subscription))
         reader = asyncio.create_task(
-            _read(websocket, hub, subscription, session_id, role, expires_at, _agent_session(user))
+            _read(
+                websocket,
+                hub,
+                subscription,
+                session_id,
+                role,
+                expires_at,
+                _agent_session(user),
+                user.id,
+            )
         )
         tasks = [writer, reader, asyncio.create_task(_expire(subscription, expires_at))]
         # The connection ends when either side does: the client left, or the
@@ -247,8 +260,10 @@ async def _read(
     role: SubscriberRole,
     expires_at: float | None,
     agent_session: Session,
+    user_id: str,
 ) -> None:
     """What the client sends. Errors go back to this connection only."""
+    address = websocket.client.host if websocket.client else "unknown"
     while True:
         raw = _frame_text(await websocket.receive())
         if expires_at is not None and time.time() >= expires_at:
@@ -286,6 +301,11 @@ async def _read(
         # A new message while the agent answers interrupts it, like an explicit
         # interrupt_requested; an interrupt without new_input only stops it.
         text = frame.data.text if isinstance(frame, UserMessageFrame) else frame.data.new_input
+        # Each message is a model call: the same per-account limit as
+        # POST /agent/query (OWASP audit SEC-05). A bare interrupt costs nothing.
+        if text and rate_limit.check(rate_limit.ASSISTANT_PER_ACCOUNT, user_id, address=address):
+            subscription.offer(error_event("rate_limited", rate_limit.TOO_MANY_REQUESTS))
+            continue
         if await hub.send(text, agent_session) == SESSION_CLOSED:
             subscription.offer(
                 error_event(SESSION_CLOSED, "This conversation is closed. Start a new one.")

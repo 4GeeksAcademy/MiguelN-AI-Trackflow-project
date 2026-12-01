@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { StaffGate } from "@/components/auth/StaffGate";
 import { BackofficeNav } from "@/components/common/BackofficeNav";
 import { LiveProvider } from "@/components/live/LiveProvider";
 import { OperationalAlertBanner } from "@/components/operations/OperationalAlertBanner";
@@ -13,6 +14,9 @@ import { OperationalAlertBanner } from "@/components/operations/OperationalAlert
  * Inside the guard, staff sessions keep one live notification stream open for every page
  * (`LiveProvider`, Milestone 10): a new RFP and an operational inactivity alert are noticed
  * wherever the team is working. The alerts banner sits under the header while any is open.
+ *
+ * A customer account (self-registered, `user` role) reaches only its account and the support
+ * assistant: `StaffGate` shows it a notice instead of any other page (OWASP audit SEC-07).
  */
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +25,7 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
         <LiveProvider>
           <BackofficeNav />
           <OperationalAlertBanner />
-          {children}
+          <StaffGate>{children}</StaffGate>
         </LiveProvider>
       </AuthGuard>
     </AuthProvider>

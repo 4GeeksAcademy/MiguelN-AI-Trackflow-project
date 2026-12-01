@@ -68,7 +68,14 @@ def unhandled_error(error: Exception):
 
 
 if __name__ == "__main__":
+    # Loopback by default: a reverse proxy is the public entry point, and the
+    # development machine should not serve the network (OWASP A02:2025). Set
+    # SITE_HOST=0.0.0.0 to serve other devices on purpose.
     # The Werkzeug debugger shows tracebacks and an interactive console to
-    # whoever triggers an error, and this binds to every interface. Opt in
-    # explicitly with FLASK_DEBUG=1 on a trusted machine.
-    app.run(host="0.0.0.0", port=5500, debug=os.getenv("FLASK_DEBUG") == "1")
+    # whoever triggers an error. Opt in explicitly with FLASK_DEBUG=1 on a
+    # trusted machine, never together with SITE_HOST=0.0.0.0.
+    app.run(
+        host=os.getenv("SITE_HOST", "127.0.0.1"),
+        port=5500,
+        debug=os.getenv("FLASK_DEBUG") == "1",
+    )

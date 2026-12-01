@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { visibleLinks } from "@/lib/access";
+import type { UserRole } from "@/types/auth";
 
 const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
@@ -62,6 +64,11 @@ type BackofficeNavShellProps = {
    * absent shows nothing.
    */
   counts?: Partial<Record<string, number>>;
+  /**
+   * The signed-in account's role: a customer sees only the links it may follow
+   * (`lib/access.ts`). Absent on the sign-in screens, where every link shows.
+   */
+  role?: UserRole | null;
 };
 
 /**
@@ -72,9 +79,10 @@ type BackofficeNavShellProps = {
  * destinations still point at protected routes; following one simply returns
  * the visitor to `/login`.
  */
-export function BackofficeNavShell({ actions, counts }: BackofficeNavShellProps) {
+export function BackofficeNavShell({ actions, counts, role }: BackofficeNavShellProps) {
   const pathname = usePathname();
   const currentHref = activeHref(pathname);
+  const links = visibleLinks(NAV_LINKS, role);
 
   return (
     <header className="sticky top-0 z-30 border-b border-[color:var(--border-soft)] bg-[color:var(--surface)]/85 backdrop-blur">
@@ -91,7 +99,7 @@ export function BackofficeNavShell({ actions, counts }: BackofficeNavShellProps)
 
         <div className="flex flex-wrap items-center gap-3">
           <ul className="flex flex-wrap items-center gap-1">
-            {NAV_LINKS.map((link) => {
+            {links.map((link) => {
               const isActive = link.href === currentHref;
               const count = counts?.[link.href] ?? 0;
 

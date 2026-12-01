@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # value. Secret because a Redis URL can carry a password.
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
 
+    # Request rate limits on sign-in, registration, password recovery and the
+    # model-backed assistant (OWASP audit SEC-05, services/core/rate_limit.py).
+    # On by default; the test suite turns them off and tests them on purpose.
+    rate_limit_enabled: bool = True
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:

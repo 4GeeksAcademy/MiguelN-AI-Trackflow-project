@@ -22,7 +22,7 @@ The agent itself is now one of those clients ([`docs/agent/agent-graph.md`](../a
  (langchain-mcp-   │   HTTP + Bearer  Host/Origin guard (DNS rebinding)
   adapters)        ├─────────────────▶ MCP Auth: JWT signature, exp, iss, aud     ┌▶ Incidents Manager
  MCP Playground ───┤   token          AuthContextBridge                          │  /api/incidents
- other teams ──────┘                  FastMCP: audit → errors → read-only guard   │  (no auth)
+ other teams ──────┘                  FastMCP: audit → errors → read-only guard   │  (staff token)
                                                → scope guard → tool ──── HTTP ───┤
         ▲                                                                         └▶ Inventory
         │ token (client credentials / authorization code)                           /inventory/... (GET only,
@@ -119,8 +119,8 @@ Full schemas: [`TOOLS.md`](TOOLS.md).
 `mcpauth` 0.2's built-in `"jwt"` mode creates a new `PyJWKClient` for every request, so it would download the JWKS again, synchronously, each time. `make_verifier` composes MCP Auth's own `create_verify_jwt` with **one cached** `PyJWKClient` (re-read hourly, or when a new `kid` appears), plus MCP Auth's `TokenVerifier` for the issuer. The validation is still MCP Auth's, and its failures are still MCP Auth's 401s. A test proves the JWKS is fetched once.
 
 **Token passthrough is not done.** The client's token is never forwarded to the services:
-- the incident routes need no credentials ([`docs/INCIDENTS.md`](../INCIDENTS.md));
-- the inventory routes get the server's own service-account token (`MCP_INVENTORY_EMAIL` / `MCP_INVENTORY_PASSWORD`), cached until 60 s before it expires, with one re-sign-in on a 401.
+- the incident and the inventory routes both get the server's own service-account token (`MCP_INVENTORY_EMAIL` / `MCP_INVENTORY_PASSWORD`, the `_SignedInService` base in `upstream.py`), cached until 60 s before it expires, with one re-sign-in on a 401. One account (one token) per API URL.
+- Since the OWASP Top 10 audit (SEC-02) the incident routes are staff-only, so the account needs the `manager` role (`uv run seed-user --email … --role manager`). Without a configured account the server refuses with `upstream_auth_failed` / `not_configured`; it never calls anonymously. The audit log lists the sign-in (`POST /auth/login`) among a call's upstream requests.
 
 ## Errors and exit codes
 

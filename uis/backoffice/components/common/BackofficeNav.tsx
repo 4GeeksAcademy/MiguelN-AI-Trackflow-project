@@ -20,6 +20,7 @@ export function BackofficeNav() {
 
   return (
     <BackofficeNavShell
+      role={user ? user.role : null}
       counts={{ [RFP_PATH]: live.unseen.length, [OPERATIONS_PATH]: unacknowledgedCount(alerts) }}
       actions={
         <>

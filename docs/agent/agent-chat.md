@@ -95,7 +95,7 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
 | server → client | `generation_interrupted` | `{session_id, message_id, status: "interrupted", text}` |
 | server → client | `generation_completed` | `{session_id, message_id, text, run_id}` |
 | server → client | `generation_failed` | `{session_id, message_id, status: "failed", message, run_id}`: the failed step, never the exception |
-| server → client | `error` | `{code, message}`, to the sender only: `invalid_event`, `wrong_session`, `observer_read_only`, `session_closed`, `frame_too_large` |
+| server → client | `error` | `{code, message}`, to the sender only: `invalid_event`, `wrong_session`, `observer_read_only`, `session_closed`, `frame_too_large`, `rate_limited` (more than 30 messages a minute from one account, OWASP audit SEC-05) |
 
 - Message fields: `message_id` (`msg_<hex>`), `role`, `text`, `status` (`streaming | completed | interrupted | failed`), `sequence`, `run_id`, `created_at`.
 - `ChatSession.status` is `active | interrupted | closed`.
@@ -116,7 +116,7 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
 - **Agent session (SEC-114, since 2026-11-29).** Every turn runs in its owner's agent session, built from the account's role exactly as `POST /agent/query` builds it (`services/agent/chat/router.py::_agent_session`, mirroring `services/agent/router.py::session_of`):
   - admin and manager accounts are **staff**: every source (knowledge base, incident manager, inventory), no order-ownership check;
   - every other account is a **customer**: the knowledge base only (ticket and stock lookups are dropped from the plan), only the orders linked to their email (anyone else's is refused before any model call), carrier and incident team memories only, and no memory proposals.
-  - The restrictions are the harness's own, applied inside the graph; the chat only passes the session. A customer still gets the answer token by token, can interrupt it, and can reconnect.
+  - The restrictions are the harness's own, applied inside the graph; the chat only passes the session. A customer can interrupt and reconnect, but since the OWASP audit (SEC-06, 2026-11-30) gets **no `token_chunk`**: the tokens are generated before `validate_output` checks the answer, so a withheld answer used to be visible while it streamed. The customer now receives the validated text whole, in `generation_completed`; staff keep the live tokens.
   - An admin observing a customer's session does not change it: the turn is the owner's.
 
 ## Reconnecting without losing the thread

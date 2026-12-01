@@ -234,6 +234,7 @@ def _execute(
     attempt: int,
     graph_input: dict[str, Any] | None,
     control: streaming.GenerationControl | None = None,
+    forward_tokens: bool = True,
 ) -> AgentResult:
     config: RunnableConfig = {"configurable": {"thread_id": run_id}}
     recorder = _TraceRecorder(store, run_id, attempt)
@@ -246,7 +247,7 @@ def _execute(
                     # so nothing generated after the interruption reaches the caller.
                     control.checkpoint(mode, event)
                     token = streaming.token_of(mode, event)
-                    if token is not None:
+                    if token is not None and forward_tokens:
                         control.emit(token)
     except Exception as error:
         recorder.flush_edges()
@@ -313,7 +314,8 @@ def run_agent(
 
     With `control`, the run is streamed: the answer's tokens go to
     `control.on_token` as they are generated, and `control.try_cancel()` stops
-    it (GenerationCancelled) until it reaches its commit point.
+    it (GenerationCancelled) until it reaches its commit point. In a customer
+    session the tokens are withheld: only the validated answer leaves the run.
 
     Without `conversation_id` a new conversation starts; with one, it must be
     the caller's own (`ConversationNotFound` otherwise, before anything runs).
@@ -347,7 +349,19 @@ def run_agent(
     }
     if pending is not None:
         graph_input["pending_proposal"] = pending.to_state()
-    return _execute(graph, store, run_id, attempt=1, graph_input=graph_input, control=control)
+    # A customer never sees the answer before `validate_output` has checked it
+    # (OWASP audit SEC-06): the run is still streamed, so it stays interruptible,
+    # but its tokens are not handed on, and the customer gets the validated text
+    # in one piece (`generation_completed`). Staff keep the live tokens.
+    return _execute(
+        graph,
+        store,
+        run_id,
+        attempt=1,
+        graph_input=graph_input,
+        control=control,
+        forward_tokens=not session.is_customer,
+    )
 
 
 def resume_run(

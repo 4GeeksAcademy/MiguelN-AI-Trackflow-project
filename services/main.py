@@ -34,6 +34,7 @@ from services.core.http_errors import (
     unhandled_exception_handler,
     validation_failed_handler,
 )
+from services.core.http_security import SecurityMiddleware
 from services.incidents.router import router as incidents_router
 from services.inventory import database as inventory_database
 from services.inventory.routers.inventory import router as inventory_router
@@ -128,6 +129,10 @@ async def timing_middleware(request: Request, call_next):
             duration_ms,
         )
 
+
+# Security headers on every response and a security event for every 401/403/429
+# (OWASP audit SEC-08, SEC-09). Added before CORS, so it wraps CORS's answers too.
+app.add_middleware(SecurityMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

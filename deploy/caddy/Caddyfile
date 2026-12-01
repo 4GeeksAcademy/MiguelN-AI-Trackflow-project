@@ -1,0 +1,55 @@
+# TrackFlow reverse proxy: the only public entry point (ports 80 and 443, the
+# two the firewall opens besides SSH). Caddy obtains and renews the TLS
+# certificates and redirects HTTP to HTTPS on its own.
+#
+# The application processes listen on 127.0.0.1 only (see
+# deploy/systemd/trackflow-api.service and docker-compose.yml).
+#
+# Domains come from the environment, for example:
+#   TRACKFLOW_SITE_DOMAIN=www.trackflow.example
+#   TRACKFLOW_BACKOFFICE_DOMAIN=backoffice.trackflow.example
+#   TRACKFLOW_API_DOMAIN=api.trackflow.example
+#   ACME_EMAIL=ops@trackflow.example
+# Check: caddy validate --config deploy/caddy/Caddyfile
+{
+	email {$ACME_EMAIL}
+}
+
+(security_headers) {
+	header {
+		# Browsers keep to HTTPS for a year, subdomains included (OWASP A04:2025).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# No product or version banners.
+		-Server
+		-X-Powered-By
+	}
+}
+
+# Corporate site and hiring tracker (uis/website).
+{$TRACKFLOW_SITE_DOMAIN} {
+	import security_headers
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Internal console (uis/backoffice). Staff only, enforced by the API.
+{$TRACKFLOW_BACKOFFICE_DOMAIN} {
+	import security_headers
+	reverse_proxy 127.0.0.1:3001
+}
+
+# The API, including the agent chat WebSocket (/agent/chat/ws) and the live
+# notification stream (SSE, /notifications/stream).
+{$TRACKFLOW_API_DOMAIN} {
+	import security_headers
+	# The OpenAPI pages describe every route; they are for development only.
+	@docs path /docs /docs/* /redoc /openapi.json
+	respond @docs 404
+	reverse_proxy 127.0.0.1:8000 {
+		# Send each SSE event as soon as the API writes it.
+		flush_interval -1
+	}
+}

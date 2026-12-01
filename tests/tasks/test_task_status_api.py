@@ -13,6 +13,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from services.tasks.celery_app import celery_app
 from services.tasks.service import SENT
 from services.telemetry.report import ReportUnavailable
+from tests.auth_support import as_staff, customer_headers
 
 REPORT = {
     "period": {"from": "2026-10-13T00:00:00Z", "to": "2026-10-20T00:00:00Z"},
@@ -97,8 +98,16 @@ def test_redis_outage_answers_503_without_details(client, monkeypatch):
     assert "redis.internal" not in response.text
 
 
-def test_the_status_route_is_public(client):
-    """Like the POST that enqueues: see the router docstring before adding a sensitive task."""
+def test_the_status_route_is_staff_only(client):
+    """Like the POST that enqueues (OWASP audit SEC-01): no token 401, customer 403."""
     task_id = stored(SENT)
 
-    assert client.get(f"/tasks/{task_id}").status_code == 200
+    assert client.get(f"/tasks/{task_id}", headers={"Authorization": ""}).status_code == 401
+    assert client.get(f"/tasks/{task_id}", headers=customer_headers(client)).status_code == 403
+    assert client.get(f"/tasks/{task_id}").status_code == 200  # staff
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_staff(client):
+    """The report and its task status are staff-only (OWASP audit SEC-01)."""
+    as_staff(client)

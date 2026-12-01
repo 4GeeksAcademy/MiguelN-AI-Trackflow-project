@@ -25,6 +25,7 @@ from tests.auth.conftest import (
     NOON,
     PASSWORD,
     expires_in,
+    fake_request,
     refusal,
     session_refusal,
     unsigned_token,
@@ -37,7 +38,7 @@ OTHER_SECRET = "a-different-secret-that-is-also-32-characters"
 def token_endpoint(username: str, password: str):
     """`POST /auth/token`, called with the form it would receive."""
     form = OAuth2PasswordRequestForm(username=username, password=password)
-    return auth_router.login_for_access_token(form)
+    return auth_router.login_for_access_token(form, fake_request())
 
 
 # --- Lifetime: the incident class ----------------------------------------------
@@ -141,7 +142,9 @@ def test_the_token_endpoint_decides_exactly_like_login(scenario, make_user):
     password = "not-the-password" if scenario == "wrong password" else PASSWORD
 
     by_form = refusal(lambda: token_endpoint(email, password))
-    by_json = refusal(lambda: auth_router.login(LoginRequest(email=email, password=password)))
+    by_json = refusal(
+        lambda: auth_router.login(LoginRequest(email=email, password=password), fake_request())
+    )
 
     assert (by_form.status_code, by_form.detail) == (by_json.status_code, by_json.detail)
 
