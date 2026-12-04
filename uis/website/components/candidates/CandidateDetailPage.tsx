@@ -62,6 +62,7 @@ export default function CandidateDetailPage() {
   const [recordActionError, setRecordActionError] = useState<string | null>(null);
   const [recordActionSuccess, setRecordActionSuccess] = useState<string | null>(null);
   const [noteActionError, setNoteActionError] = useState<string | null>(null);
+  const [noteActionSuccess, setNoteActionSuccess] = useState<string | null>(null);
 
   const [candidateAttempt, setCandidateAttempt] = useState(0);
   const [notesAttempt, setNotesAttempt] = useState(0);
@@ -233,6 +234,7 @@ export default function CandidateDetailPage() {
 
     setIsSavingNote(true);
     setNoteActionError(null);
+    setNoteActionSuccess(null);
 
     let isSaved = false;
     let createdNote: CandidateNote | null = null;
@@ -253,6 +255,7 @@ export default function CandidateDetailPage() {
     // The note is saved from here on, so the draft is cleared before anything
     // else can fail - a resubmit would otherwise add it twice.
     setNewNote("");
+    setNoteActionSuccess("Note added successfully.");
 
     if (createdNote) {
       const note = createdNote;
@@ -271,10 +274,12 @@ export default function CandidateDetailPage() {
 
     setDeletingNoteId(noteId);
     setNoteActionError(null);
+    setNoteActionSuccess(null);
 
     try {
       await deleteCandidateNote(id, noteId);
       setNotes((currentNotes) => currentNotes.filter((note) => note.id !== noteId));
+      setNoteActionSuccess("Note deleted successfully.");
     } catch (deleteError) {
       setNoteActionError(describeError(deleteError, "Could not delete the note. Try again.", RECORDS_ERROR_COPY).message);
     } finally {
@@ -516,7 +521,11 @@ export default function CandidateDetailPage() {
                   <span className="mb-1 block font-medium">Add note</span>
                   <textarea
                     value={newNote}
-                    onChange={(event) => setNewNote(event.target.value)}
+                    onChange={(event) => {
+                      setNoteActionSuccess(null);
+                      setNoteActionError(null);
+                      setNewNote(event.target.value);
+                    }}
                     className="min-h-28 w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
                     placeholder="Write a note for this candidate"
                   />
@@ -546,6 +555,12 @@ export default function CandidateDetailPage() {
               {noteActionError ? (
                 <StateMessage tone="error" className="mt-4">
                   {noteActionError}
+                </StateMessage>
+              ) : null}
+
+              {noteActionSuccess ? (
+                <StateMessage tone="success" className="mt-4">
+                  {noteActionSuccess}
                 </StateMessage>
               ) : null}
 
