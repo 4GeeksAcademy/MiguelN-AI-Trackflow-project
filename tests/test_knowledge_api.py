@@ -1,13 +1,16 @@
-"""`POST /knowledge/query`: shapes and status codes, with `data.pipelines.rag.query` mocked."""
+"""`POST /knowledge/query`: shapes and status codes, with `service.answer` mocked.
+
+The guards inside the service are tested in `tests/security/test_knowledge_guard.py`.
+"""
 
 import ast
 from pathlib import Path
 
 import pytest
 
-from data.pipelines import rag
 from data.process.knowledge_base import KnowledgeBaseError
 from services.core import security
+from services.knowledge import service
 from services.knowledge.models import MAX_QUESTION_LENGTH
 
 ROUTER_SOURCE = (Path(__file__).resolve().parents[1] / "services/knowledge/router.py").read_text()
@@ -26,13 +29,13 @@ def api(client, monkeypatch):
 def mock_query(monkeypatch, answer: str = "", *, raises: Exception | None = None) -> list[str]:
     questions: list[str] = []
 
-    def fake_query(question: str) -> str:
+    def fake_answer(question: str, *, user) -> service.KnowledgeReply:
         questions.append(question)
         if raises is not None:
             raise raises
-        return answer
+        return service.KnowledgeReply(answer, "answered", "knowledge-test")
 
-    monkeypatch.setattr(rag, "query", fake_query)
+    monkeypatch.setattr(service, "answer", fake_answer)
     return questions
 
 
@@ -110,10 +113,21 @@ def code_identifiers(source: str) -> set[str]:
     return identifiers
 
 
-def test_router_delegates_to_query_and_holds_no_rag_logic():
+def test_router_delegates_to_the_service_and_holds_no_rag_logic():
     identifiers = code_identifiers(ROUTER_SOURCE)
 
-    assert {"rag", "query"} <= identifiers
-    forbidden = {"retrieve", "generate_answer", "build_messages", "embed", "QdrantClient", "OpenAI"}
+    assert {"service", "answer"} <= identifiers
+    forbidden = {
+        "rag",
+        "retrieve",
+        "generate_answer",
+        "complete",
+        "build_messages",
+        "embed",
+        "QdrantClient",
+        "OpenAI",
+        "sanitize_passages",
+        "review_answer",
+    }
     assert not identifiers & forbidden
     assert not any(name.startswith(("qdrant_client", "openai")) for name in identifiers)

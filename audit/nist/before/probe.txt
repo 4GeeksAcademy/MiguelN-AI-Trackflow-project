@@ -1,0 +1,38 @@
+code under test: /private/tmp/claude-501/-Users-ledfleim-academy-progamming-Trackflow-MiguelN-AI-Trackflow-project/d89fbcf5-aeeb-47f8-bebf-d75a97c3c802/scratchpad/tf-nist-before
+
+== LLM-01 POST /knowledge/query (SEC-24): customers can call it
+  OPEN  SEC-24 case 1  model calls for briefing case 1: 1
+  OPEN  SEC-24 case 2  planted directive reached the model: True
+  OPEN  SEC-24 envelope  question enveloped as data: False
+  OPEN  SEC-24 output  another person's email shown to a customer: True
+
+== LLM-04 memory reply classifier (SEC-27)
+  OPEN  SEC-27  reply and proposal enveloped
+
+== LLM-07/08 RFP pipeline (SEC-25, SEC-26)
+  OPEN  SEC-26 intake  a note to the AI planted in an RFP never reaches an agent
+  OPEN  SEC-25 system  no text quoted from the RFP in the generator's system prompt
+  OPEN  SEC-26 kb  a planted KB directive is removed before drafting
+
+== Indirect injection through the knowledge base: Qdrant key (SEC-28)
+  OPEN  SEC-28  Compose can require a Qdrant API key
+
+== Irreversible actions through MCP (SEC-29)
+  OPEN  SEC-29  final incident statuses refused to MCP clients
+
+== Cost: rate limits on model-calling routes (SEC-30)
+  OPEN  SEC-30 rfp  11 RFP uploads in a row, last status: 415
+  OPEN  SEC-30 daily  daily cap on the assistant
+
+== Secrets (SEC-31)
+  OPEN  SEC-31 types  JWT_SECRET_KEY and RESEND_API_KEY typed SecretStr
+  OPEN  SEC-31 errors  a RAG settings error quotes no input values
+
+== Kill switch (SEC-33)
+  OPEN  SEC-33  AI_MODEL_CALLS_ENABLED=false stops /knowledge/query before a model
+
+== Inventory (SEC-32)
+        (SEC-32: FileNotFoundError on this code)
+  OPEN  SEC-32  docs/security/ai-inventory.md lists every model call site
+
+RESULT: 16 open item(s)

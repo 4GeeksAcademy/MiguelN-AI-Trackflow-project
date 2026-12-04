@@ -268,6 +268,15 @@ Still to do with the real Auth0 tenant and in the Playground: [`PLAYGROUND.md`](
 | `test_mcp_audit_log.py` | One record per call (tool, client, scopes, arguments, outcome, upstream); refusals logged with their code; no free text or token in the log |
 | `test_agent_over_mcp.py` | **The agent through the real server on a local port**: tickets, searches, not found, stock by name and SKU, `insufficient_scope` when the agent lacks a scope, an unverifiable token retried once and refused, a down server; and the whole graph answering from MCP with the same routing decisions, or falling back honestly |
 
+## Since the NIST audit (2026-11-30): final statuses need a person
+
+`update_incident_status` refuses `resolved` and `discarded` with the new error `human_confirmation_required`, before any call to the Incidents Manager (SEC-29 in the [NIST report](../security/nist-ai-report.md)). An incident in either status can never be reopened, and an MCP client is often a model acting for someone, so a person makes that change in the backoffice (Incidents).
+- The set of statuses is derived from the shared lifecycle (`HUMAN_ONLY_STATUSES` in `tools/incidents.py`), so a new final status is covered without a code change.
+- `open → in_progress` and `create_incident` still work.
+- The tool description and [TOOLS.md](TOOLS.md) were regenerated.
+- The audit log records the refusal, with no upstream call.
+- Tests: `tests/mcps/test_mcp_tools.py::test_a_final_status_needs_a_person_and_never_reaches_the_service`, and the action policy in `tests/security/test_irreversible_actions.py`.
+
 ## Known limitations
 
 - `mcpauth` 0.2.0b1 is a pre-release, the only one with resource-server mode. The pin (`>=0.2.0b1,<0.3`) and its reason are in `pyproject.toml`. `fastmcp` stays below 4, because every `langchain-mcp-adapters` release needs `mcp<2`.

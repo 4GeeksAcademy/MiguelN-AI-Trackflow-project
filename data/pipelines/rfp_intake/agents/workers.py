@@ -89,7 +89,8 @@ def build_user_message(task: dict[str, Any]) -> str:
     extracts = task.get("extracts") or []
     numbered = "\n".join(f"{n}. {extract}" for n, extract in enumerate(extracts, 1))
     return (
-        f"METADATA (extracted by TrackFlow)\n{describe_metadata(task['metadata'])}\n\n"
+        f"METADATA (extracted by TrackFlow from the RFP)\n"
+        f"{llm.envelope('rfp_metadata', describe_metadata(task['metadata']))}\n\n"
         f"OBJECTIVE\n{task.get('objective') or ''}\n\n"
         "EXTRACTS\n"
         + llm.envelope(

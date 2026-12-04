@@ -31,6 +31,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Send
 from sqlalchemy.engine import Engine
+from trackflow_shared.guardrails import isolation
 
 from data.pipelines.rfp_intake import conversion, handoff, readability, store
 from data.pipelines.rfp_intake.agents import AgentReply, IntakeAgents
@@ -61,6 +62,15 @@ ASSIGN_WORKERS: Final = "assign_workers"
 
 # The order a successful run goes through, for progress displays.
 STAGES: Final = (CONVERT, CLASSIFY, MEASURE, EXTRACT, PLAN, ANALYZE, SYNTHESIZE, COMPLETE)
+
+# A document whose text is mostly addressed to an AI (NIST audit, SEC-26) is set
+# aside before any model reads it. The original PDF stays in `data/raw/rfp/`.
+QUARANTINE_REASON: Final = (
+    "The document is mostly text addressed to an AI system (instructions on how to "
+    "analyse it), not a request for a proposal. It was set aside without analysis; the "
+    "original PDF is kept for a person to review."
+)
+QUARANTINE_FLAG: Final = "prompt_injection"
 
 NO_SCOPE_REASON: Final = (
     "The document asks for a proposal but for none of the services TrackFlow sells "
@@ -124,8 +134,22 @@ def convert_to_markdown(state: IntakeState, runtime: Runtime[IntakeContext]) -> 
             raise store.TicketNotFound("the ticket no longer exists")
         markdown = conversion.pdf_to_markdown(resolve_pdf_path(ticket.raw_pdf_path))
         markdown, truncated = conversion.truncate(markdown, context.settings.max_document_chars)
+        # The RFP was written outside TrackFlow: text in it aimed at an AI is removed
+        # before any agent reads it, and the verbatim checks run on the same text
+        # (NIST audit, SEC-26). The event row keeps the rule ids, never the text.
+        guarded = isolation.sanitize_document(markdown)
+        markdown = guarded.text
         store.save_markdown(context.engine, ticket_id, markdown, truncated)
-        return {"markdown": markdown}, {"chars": len(markdown), "truncated": truncated}, 0
+        update: dict[str, Any] = {"markdown": markdown}
+        detail: dict[str, Any] = {"chars": len(markdown), "truncated": truncated}
+        if guarded.changed:
+            detail["guard"] = {
+                "findings": list(guarded.findings),
+                "quarantined": guarded.quarantined,
+            }
+        if guarded.quarantined:
+            update["discard_reason"] = QUARANTINE_REASON
+        return update, detail, 0
 
     return _step(context, ticket_id, CONVERT, work)
 
@@ -135,6 +159,15 @@ def classify_document(state: IntakeState, runtime: Runtime[IntakeContext]) -> di
     ticket_id = state["ticket_id"]
 
     def work() -> tuple[dict[str, Any], dict[str, Any], int]:
+        if state.get("discard_reason") == QUARANTINE_REASON:
+            # Quarantined at conversion: discarded without a model call.
+            verdict = quarantined_classification()
+            store.save_classification(context.engine, ticket_id, verdict)
+            return (
+                {"classification": verdict},
+                {"decision": "discard", "flags": [QUARANTINE_FLAG]},
+                0,
+            )
         reply = context.agents.classify_document(state["markdown"])
         verdict = reply.result
         store.save_classification(context.engine, ticket_id, verdict)
@@ -145,6 +178,23 @@ def classify_document(state: IntakeState, runtime: Runtime[IntakeContext]) -> di
         return {"classification": verdict}, detail, _tokens(reply)
 
     return _step(context, ticket_id, CLASSIFY, work)
+
+
+def quarantined_classification() -> dict[str, Any]:
+    """The classifier's decision shape for a quarantined document, decided in code."""
+    return {
+        "decision": "discard",
+        "is_rfp": False,
+        "document_kind": "other",
+        "model_is_rfp": False,
+        "confidence": 1.0,
+        "language": "other",
+        "sender": None,
+        "reasons": [QUARANTINE_REASON],
+        "evidence_quotes": [],
+        "flags": [QUARANTINE_FLAG],
+        "discard_reason": QUARANTINE_REASON,
+    }
 
 
 def route_after_classification(state: IntakeState) -> str:

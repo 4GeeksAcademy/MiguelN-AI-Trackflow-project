@@ -272,6 +272,18 @@ No live model is used. The corpus `data/eval/agent/harness-cases.json` (104 case
 - Tests: `tests/pipelines/harness/`, with the corpus in `data/eval/agent/harness-cases.json`.
 - Live smoke: `scripts/smoke_agent_harness.py`, output in `data/eval/agent/harness-smoke.json`.
 
+## Since the NIST audit (2026-11-30): shared guards
+
+`normalize`, `input_guard` and `isolation` moved to `packages/shared/trackflow_shared/guardrails/`, unchanged. The modules here re-export them, so every import, test and the graph fingerprint are the same (the memory evals still pass). The move lets two other model paths use the same rules ([NIST report](../security/nist-ai-report.md)):
+- the knowledge assistant (`services/knowledge/service.py`, SEC-24);
+- the RFP pipeline, which may not import `services/` (SEC-25, SEC-26).
+
+`isolation` gained `sanitize_document` for whole business documents (RFPs). It applies the same mechanics with narrower rules: chat markup, sentences addressed to an AI, and instruction-change phrases that name the AI or its instructions. A client's own requirements ("act as our 3PL partner", "always use the cheapest carrier", a "System: SAP" line) are kept. `sanitize_external` is unchanged.
+
+The memory reply classifier now envelopes the reply and the proposal (SEC-27). `CLASSIFIER_PROMPT` is unchanged.
+
+`tests/security/test_shared_guardrails.py` keeps the shared package free of framework dependencies.
+
 ## Known limitations
 
 - **Rules are a first layer, not the whole defence.** No regex catches every paraphrase. A phrasing the rules miss reaches the hardened prompt, the model's scope label and the output guard; the live smoke run includes two such paraphrases on purpose. A regex miss is fixed by adding the phrasing to the corpus and the rule.

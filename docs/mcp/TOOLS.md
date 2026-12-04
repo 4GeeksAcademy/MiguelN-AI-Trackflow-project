@@ -29,6 +29,7 @@ A refused or failed call is a tool result with `isError: true` whose text is JSO
 | `incident_not_found` | No incident has that id or helpdesk reference. |
 | `product_not_found` | No product has that id. |
 | `invalid_status_transition` | The incident lifecycle does not allow that status change; the message says which moves are available. |
+| `human_confirmation_required` | The change cannot be undone - a resolved or discarded incident can never be reopened - so a person makes it in the TrackFlow backoffice (Incidents), not a tool call. Nothing was changed. |
 | `upstream_rejected` | The Incidents Manager or the inventory refused the request; `field` and the message are theirs. |
 | `upstream_unavailable` | The service behind the tool did not answer in time, could not be reached, or failed. Retrying later may work. |
 | `upstream_auth_failed` | This server could not sign in to the inventory with its service account. |
@@ -115,15 +116,16 @@ Errors come back as a tool error whose text is JSON `{"error": "<code>", "messag
 - Access: write on incidents
 - Annotations: readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False
 
-Move an incident along its lifecycle through the Incidents Manager's lifecycle endpoint (`PATCH /api/incidents/{incident_id}/status`). Allowed moves: open -> in_progress | discarded; in_progress -> resolved | discarded; resolved: final; discarded: final. Moving to the status it already has is refused too. Returns the updated incident.
+Move an incident along its lifecycle through the Incidents Manager's lifecycle endpoint (`PATCH /api/incidents/{incident_id}/status`). Allowed moves: open -> in_progress | discarded; in_progress -> resolved | discarded; resolved: final; discarded: final. Moving to the status it already has is refused too. A final status (discarded, resolved) can never be left again, so this tool refuses it with human_confirmation_required: a person makes that change in the backoffice. Returns the updated incident.
 
-Use it when: work on an incident starts, it is solved, or it is dropped. To act on a helpdesk reference ('ticket 482'), call get_incident first to obtain its `id`.
+Use it when: work on an incident starts. To act on a helpdesk reference ('ticket 482'), call get_incident first to obtain its `id`.
 
 Access: write on incidents. Requires scope `incidents:update` (Move an incident along its lifecycle (status changes).).
 
 Errors come back as a tool error whose text is JSON `{"error": "<code>", "message": "..."}`:
 - `incident_not_found`: No incident has that id or helpdesk reference.
 - `invalid_status_transition`: The incident lifecycle does not allow that status change; the message says which moves are available.
+- `human_confirmation_required`: The change cannot be undone - a resolved or discarded incident can never be reopened - so a person makes it in the TrackFlow backoffice (Incidents), not a tool call. Nothing was changed.
 - `upstream_unavailable`: The service behind the tool did not answer in time, could not be reached, or failed. Retrying later may work.
 - `insufficient_scope`: The access token is valid but lacks a scope this tool requires. `required_scopes` and `granted_scopes` say which.
 - `invalid_arguments`: The arguments break the tool's input schema or rules; `problems` lists them.

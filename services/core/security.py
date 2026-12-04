@@ -71,7 +71,9 @@ def _encode(claims: dict[str, Any], lifetime: timedelta) -> tuple[str, datetime]
         "iat": int(issued_at.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
-    token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    token = jwt.encode(
+        payload, settings.jwt_secret_key.get_secret_value(), algorithm=settings.jwt_algorithm
+    )
     return token, expires_at
 
 
@@ -85,7 +87,7 @@ def _decode(token: str, expected_type: str) -> dict[str, Any] | None:
     try:
         claims = jwt.decode(
             token,
-            settings.jwt_secret_key,
+            settings.jwt_secret_key.get_secret_value(),
             algorithms=[settings.jwt_algorithm],
             # python-jose only checks `exp` when it is present, so a token
             # without one would never expire. Every token issued here carries

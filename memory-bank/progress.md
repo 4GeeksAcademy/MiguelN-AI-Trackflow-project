@@ -2,6 +2,71 @@
 
 Last updated: 2026-11-30
 
+## Update 2026-11-30 (later) - NIST AI-security audit: inventory, security by design, report on the six functions
+
+Goals accomplished.
+- **Ticket:** the new `lead-instr.png` and `stages-todo.png` (Compliance Lead: an inventory of AI systems with owners, a NIST report on Govern/Identify/Protect/Detect/Respond/Recover with a prioritized roadmap, and the urgent protections, especially prompt injection and secrets, each with a reproducible test). Briefing `AI-integration-secure-practices.md` §2-§6. Branch `feature/nist-security-practices`, audited commit `26a565f`.
+- **Decided with the developer** (all four were the recommended options):
+  - guard `/knowledge/query` and keep the endpoint;
+  - the MCP server refuses final incident statuses, and a person finishes them in the backoffice;
+  - an incident runbook plus a kill switch;
+  - the full RFP fix, with the pure guard modules moved to `packages/shared`.
+- **Step 0 (docs only):** the README section "AI security: where a language model receives external input", the inputs LLM-01..LLM-13 and five gaps.
+- **Phase 1, inventory and governance:**
+  - `docs/security/ai-inventory.md`: AI-01..AI-12, with business and technical owners, the six model call sites, and the third-party "who controls what" table;
+  - `tests/security/test_ai_inventory.py` finds every model call by syntax tree and fails on an unlisted one.
+- **Phase 2, security by design** (findings SEC-24..SEC-33, all fixed):
+  - SEC-24: `/knowledge/query` now goes through `services/knowledge/service.py`: input guard, chunk sanitizing, envelopes, separated prompt (`rag.SYSTEM_PROMPT` + `respond.INSTRUCTION_HIERARCHY`), output guard, guardrail events. `rag.complete` added.
+  - The guard modules moved: `normalize`, `input_guard` and `isolation` are now in `packages/shared/trackflow_shared/guardrails/` (re-export shims in the agent; `py.typed` added). The graph fingerprint is unchanged.
+  - SEC-25/26:
+    - `isolation.sanitize_document` (narrow document rules; zero findings on the three sample RFPs, real requirements kept);
+    - `convert_to_markdown` cleans the RFP, and a quarantined one is discarded without a model call;
+    - every RFP-quoted field is enveloped, and no client name goes into a system prompt;
+    - proposal KB passages are sanitized and enveloped.
+  - SEC-27: the memory classifier's inputs are enveloped.
+  - SEC-28: `QDRANT_API_KEY` is wired to Qdrant and the API in Compose (tested on v1.20.0: empty = open, set = 401 without it).
+  - SEC-29: MCP `update_incident_status` refuses `resolved`/`discarded` with `human_confirmation_required`; `docs/mcp/TOOLS.md` regenerated.
+  - SEC-30: assistant 300/day per account, RFP uploads 10/h, decisions 30/h.
+  - SEC-31:
+    - `jwt_secret_key` and `resend_api_key` are now `SecretStr`;
+    - RAG settings errors name fields only. Confirmed live: the old message quoted `.env` values, including the end of a real key.
+  - SEC-33: the kill switch `AI_MODEL_CALLS_ENABLED` (`services/core/ai_switch.py` on the routes; `ModelCallsPaused` at `generation_endpoint()`/`embedding_endpoint()` as the backstop).
+  - New tests in `tests/security/`: inventory, shared guardrails, knowledge guard, RFP injection, prompt separation, secrets hygiene, kill switch, traceability, irreversible actions (a POLICY of every tool a model can call), model output sinks, and 3 rate-limit tests.
+- **Phase 3, report:**
+  - `docs/security/nist-ai-report.md`: six functions, 30 actions (P0 done / P1 / P2), the briefing's §4 and §5 sections, register SEC-24..SEC-39, risks and mitigations for the open items, the checklist appendix;
+  - `docs/security/indirect-prompt-injection.md` and `docs/security/ai-incident-runbook.md`;
+  - notes in the RAG, MCP, harness and RFP design docs; `.env.example` (`QDRANT_API_KEY`, `AI_MODEL_CALLS_ENABLED`); npm `security:ai` and `security:ai:probe`.
+- **Proof:**
+  - `audit/nist/probe.py` (offline, recording fake models): **16 open items on `26a565f` → 0**;
+  - `tests/security` on `26a565f` with the new files copied in: 9 failed, 6 files not importable, 60 passed → **114 passed**.
+- **Verification:**
+  - backend full suite **2610 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before);
+  - ruff format, and `ruff check --isolated` with the repo selection, clean on the changed files (except one pre-existing E501 in `knowledge_base.py`);
+  - mypy: only the 13 known pre-existing findings.
+  - No UI files changed, so Jest and tsc were not rerun.
+- **Environment:**
+  - Docker Desktop was running; two throwaway Qdrant containers (ports 16333/16343) were removed after the API-key test;
+  - the baseline worktree was removed;
+  - a non-isolated `ruff --fix` had rewritten untouched code; reverted (see the memory note).
+
+Still missing / next goals.
+1. **The developer, now:** rotate `LLM_API_KEY` at the 4Geeks gateway. While confirming SEC-31, the old error printed the end of a `.env` value into the session output.
+2. **The developer:**
+   - set `QDRANT_API_KEY` in `.env`, then `docker compose up -d --force-recreate qdrant api`;
+   - `chmod 600 .env` (SEC-11).
+3. Open in the report (§8 and §9):
+   - SEC-34: data processing agreement and transfer basis for the LLM gateway; name a DPO or privacy contact (P1);
+   - SEC-36: alerting on guardrail and security events (P1);
+   - D-4: a CI security gate (P1);
+   - R-3: a runbook rehearsal (P1);
+   - SEC-37: a command to retire one memory (P1), and store backups (P2);
+   - SEC-35: per-component LLM keys (P2);
+   - SEC-38: the person behind an MCP call in the audit log (P2);
+   - SEC-39: a KB chunk integrity manifest (P2).
+4. Optional live check (spends gateway credit): `npm run rfp:smoke` and one `/knowledge/query` against the real models.
+5. Commit when asked (AGENTS.md workflow). Decide then about the ticket PNGs: the new versions are untracked, and the index still stages deleting the old ones.
+
+
 ## Update 2026-11-30 - Security: server hardening and the OWASP Top 10 audit, critical vulnerabilities fixed
 
 Goals accomplished.

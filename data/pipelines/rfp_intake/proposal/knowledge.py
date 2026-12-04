@@ -17,6 +17,9 @@ import logging
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from trackflow_shared.guardrails import isolation
+
+from data.pipelines.rfp_intake import llm
 from data.pipelines.rfp_intake.config import ROOT_DIR
 from data.process.knowledge_base import KnowledgeBaseError
 
@@ -80,9 +83,26 @@ def retrieve_for(assignment: dict[str, Any], top_k: int) -> tuple[list[dict[str,
         logger.warning("knowledge base search failed (%s)", type(error).__name__)
         hits = []
     if hits:
-        return hits, "qdrant"
-    passages = local_passages(list(assignment.get("kb_documents") or []))
+        return _sanitized(hits, assignment), "qdrant"
+    passages = _sanitized(local_passages(list(assignment.get("kb_documents") or [])), assignment)
     return passages, ("local" if passages else "none")
+
+
+def _sanitized(passages: list[dict[str, Any]], assignment: dict[str, Any]) -> list[dict[str, Any]]:
+    """The passages with planted instructions removed, as the agent cleans them.
+
+    Anything that can write to Qdrant could plant an instruction in a chunk
+    (NIST audit, SEC-28); the generator, and the figure checks that read the
+    same passages, only ever see the cleaned text.
+    """
+    kept, events = isolation.sanitize_passages(passages)
+    if events:
+        logger.warning(
+            "knowledge passages cleaned for %s: %s",
+            assignment.get("department_id"),
+            ", ".join(f"{event['action']} {event['rule']}" for event in events),
+        )
+    return kept
 
 
 def format_passages(passages: list[dict[str, Any]]) -> str:
@@ -93,7 +113,12 @@ def format_passages(passages: list[dict[str, Any]]) -> str:
     for number, chunk in enumerate(passages, 1):
         source = chunk.get("source_document", "unknown")
         section = chunk.get("section", "")
-        blocks.append(f"[{number}] {source} — {section}\n{str(chunk.get('text', '')).strip()}")
+        blocks.append(
+            llm.envelope(
+                "knowledge_base",
+                f"[{number}] {source} — {section}\n{str(chunk.get('text', '')).strip()}",
+            )
+        )
     return "\n\n".join(blocks)
 
 
