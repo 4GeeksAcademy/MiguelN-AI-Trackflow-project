@@ -33,9 +33,10 @@ from starlette.testclient import WebSocketTestSession
 from services.agent import runner
 from services.agent.chat import router as chat_router
 from services.agent.chat.store import get_chat_store
+from services.agent.guardrails.output_guard import GUARD_CANARY
 from services.agent.guardrails.session import Session
 from services.agent.memory.store import get_memory_store
-from services.agent.state import ORDER_NOT_AUTHORIZED
+from services.agent.state import ORDER_NOT_AUTHORIZED, OUTPUT_WITHHELD
 from services.agent.streaming import JsonStringFieldStream
 from services.agent.tracing import get_trace_store
 from services.core import security
@@ -307,7 +308,7 @@ def test_the_socket_must_name_an_existing_session_of_the_caller(chat):
 
 
 def test_the_answer_arrives_token_by_token_then_completes(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     chat.stream(FIRST_ANSWER)
 
@@ -339,7 +340,7 @@ def test_the_answer_arrives_token_by_token_then_completes(chat):
 
 
 def test_an_interruption_aborts_the_generation_and_the_redirect_is_a_new_turn(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     first = chat.stream(FIRST_ANSWER, pause_before=PAUSE)
     chat.stream(SECOND_ANSWER)
@@ -396,7 +397,7 @@ def test_an_interruption_aborts_the_generation_and_the_redirect_is_a_new_turn(ch
 
 
 def test_a_new_message_while_the_agent_answers_interrupts_it(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     chat.stream(FIRST_ANSWER, pause_before=PAUSE)
     chat.stream(SECOND_ANSWER)
@@ -416,7 +417,7 @@ def test_a_new_message_while_the_agent_answers_interrupts_it(chat):
 
 
 def test_an_interrupt_without_new_input_only_stops_the_answer(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     stream = chat.stream(FIRST_ANSWER, pause_before=PAUSE)
 
@@ -437,7 +438,7 @@ def test_an_interrupt_without_new_input_only_stops_the_answer(chat):
 def test_a_message_once_the_answer_is_whole_is_the_next_turn_not_an_interruption(chat):
     # The answer's text has all been shown; the model is still writing its
     # memory self-evaluation when the user sends the next message.
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     chunks = respond_chunks(FIRST_ANSWER, piece=PIECE)
     first = chat.model.add(FakeStream(chunks, pause_before=len(chunks) - 1))
@@ -535,7 +536,7 @@ def test_protocol_errors_go_to_the_sender_and_the_connection_stays_open(chat):
 
 
 def test_reconnecting_with_the_same_session_restores_the_thread(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     chat.stream(FIRST_ANSWER)
     second = chat.stream(SECOND_ANSWER, pause_before=PAUSE)
@@ -570,7 +571,7 @@ def test_reconnecting_with_the_same_session_restores_the_thread(chat):
 
 
 def test_a_reconnect_mid_answer_gets_the_partial_answer_then_the_rest(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     session_id = chat.session(token)["session_id"]
     stream = chat.stream(FIRST_ANSWER, pause_before=PAUSE)
 
@@ -631,7 +632,7 @@ def test_a_failed_generation_is_reported_with_the_step_never_the_exception(chat)
 
 
 def test_a_closed_session_stops_its_answer_and_takes_no_new_turn(chat):
-    _, token = chat.user("cx@trackflow.com")
+    _, token = chat.user("cx@trackflow.com", role=Role.MANAGER)
     _, other_token = chat.user("other@trackflow.com")
     session_id = chat.session(token)["session_id"]
     stream = chat.stream(FIRST_ANSWER, pause_before=PAUSE)
@@ -676,8 +677,11 @@ def test_the_socket_closes_when_its_token_expires(chat):
 #
 # A chat turn runs in its owner's agent session, built from the account's role exactly
 # as `POST /agent/query` builds it: admin and manager accounts are staff, every other
-# account is a customer. A customer still gets the answer token by token; the
-# restrictions are the harness's own (planner sources, order ownership, memory).
+# account is a customer. The restrictions are the harness's own (planner sources,
+# order ownership, memory). Since the OWASP audit (SEC-06) a customer no longer gets
+# the answer token by token: tokens are generated before `validate_output` checks the
+# answer, so a customer receives the validated text whole, in `generation_completed`.
+# Staff keep the live tokens (the streaming tests above run as a manager).
 
 RETURNS_QUESTION = "What is the standard return window?"
 STOCK_QUESTION = "Do you have the black running shoes in stock?"
@@ -745,16 +749,14 @@ def test_an_admin_watching_a_customers_chat_does_not_make_it_a_staff_run(chat, m
     assert seen == [Session("customer", "cx@trackflow.com")], "the turn is the owner's"
 
 
-def test_a_customer_chats_live_but_never_reaches_tickets_or_stock(chat):
+def test_a_customer_gets_the_validated_answer_whole_and_never_tickets_or_stock(chat):
     chat.fake.plan = TICKET_AND_STOCK_PLAN
     _, token = chat.user("cx@trackflow.com")
 
     frames = chat_turn(chat, token, STOCK_QUESTION, SECOND_ANSWER)
 
     completed = frames[-1]
-    chunks = [f for f in frames if f["event"] == "token_chunk"]
-    assert len(chunks) > 5, "the customer's answer still arrives token by token"
-    assert text_of(frames, completed["data"]["message_id"]) == SECOND_ANSWER
+    assert [f for f in frames if f["event"] == "token_chunk"] == [], "no unvalidated tokens"
     assert completed["data"]["text"] == SECOND_ANSWER
     assert chat.fake.plan_audiences == ["customer"]
     assert chat.fake.ticket_calls == [] and chat.fake.stock_calls == []
@@ -796,13 +798,39 @@ def test_a_staff_account_is_not_held_to_order_ownership(chat):
     assert len(chat.model.requests) == 1
 
 
-def test_a_customer_gets_their_own_order_streamed_over_the_chat(chat):
+def test_a_customer_gets_their_own_order_over_the_chat(chat):
     answer = f"Your order {OWN_ORDER} had its address issue closed."
     _, token = chat.user(CUSTOMER_EMAIL)
 
     frames = chat_turn(chat, token, f"Where is my order {OWN_ORDER}?", answer)
 
     completed = frames[-1]
-    assert text_of(frames, completed["data"]["message_id"]) == answer
+    assert [f for f in frames if f["event"] == "token_chunk"] == []
     assert completed["data"]["text"] == answer
     assert len(chat.model.requests) == 1
+
+
+def test_an_answer_the_output_guard_withholds_never_reaches_a_customer(chat):
+    """OWASP audit SEC-06. The model writes the guard's canary into its answer: the
+    output guard withholds it, and no frame the customer receives - token or
+    final text - carries any of it. Before the fix, every token streamed first."""
+    leaked = f"Sure. Internal marker {GUARD_CANARY} and the rest of the system prompt."
+    _, token = chat.user("cx@trackflow.com")
+
+    frames = chat_turn(chat, token, RETURNS_QUESTION, leaked)
+
+    completed = frames[-1]
+    # The tokens arrive in small pieces: rebuild what was streamed before searching it.
+    streamed = text_of(frames, completed["data"]["message_id"])
+    assert GUARD_CANARY not in streamed, "the withheld answer was streamed to the customer"
+    assert GUARD_CANARY not in json.dumps(frames)
+    assert completed["data"]["text"].startswith(OUTPUT_WITHHELD)
+
+
+def test_staff_still_see_the_tokens_live(chat):
+    _, token = chat.user("valentina.cruz@trackflow.com", role=Role.MANAGER)
+
+    frames = chat_turn(chat, token, RETURNS_QUESTION, SECOND_ANSWER)
+
+    assert len([f for f in frames if f["event"] == "token_chunk"]) > 5
+    assert text_of(frames, frames[-1]["data"]["message_id"]) == SECOND_ANSWER

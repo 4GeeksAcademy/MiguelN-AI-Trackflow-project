@@ -20,7 +20,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    jwt_secret_key: str = Field(min_length=32)
+    # Secrets are `SecretStr`, so a settings repr or a log line shows `**********`
+    # (NIST audit; `tests/security/test_secrets_hygiene.py` checks every secret field).
+    jwt_secret_key: SecretStr = Field(min_length=32)
     app_env: Literal["development", "production"] = "production"
     database_url: SecretStr
     jwt_algorithm: str = "HS256"
@@ -33,7 +35,7 @@ class Settings(BaseSettings):
     # Transactional email through Resend. Leaving the key unset selects the
     # console backend, which logs the message instead of sending it, so the
     # reset flow stays exercisable locally without an account.
-    resend_api_key: str | None = None
+    resend_api_key: SecretStr | None = None
     email_from: str = "TrackFlow <onboarding@resend.dev>"
 
     # Where the reset link points. The token is appended as `?token=<jwt>`.
@@ -48,6 +50,15 @@ class Settings(BaseSettings):
     # enqueues on it and the worker consumes from it, so both must read the same
     # value. Secret because a Redis URL can carry a password.
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
+
+    # Request rate limits on sign-in, registration, password recovery and the
+    # model-backed assistant (OWASP audit SEC-05, services/core/rate_limit.py).
+    # On by default; the test suite turns them off and tests them on purpose.
+    rate_limit_enabled: bool = True
+
+    # The AI kill switch (NIST audit, Respond): false stops every model call
+    # (services/core/ai_switch.py). Read with the RAG settings too, as the backstop.
+    ai_model_calls_enabled: bool = True
 
     @field_validator("database_url")
     @classmethod
@@ -94,7 +105,7 @@ class Settings(BaseSettings):
     @property
     def email_is_live(self) -> bool:
         """False when no provider key is configured and mail is only logged."""
-        return bool(self.resend_api_key)
+        return bool(self.resend_api_key and self.resend_api_key.get_secret_value())
 
 
 class ConfigurationError(RuntimeError):

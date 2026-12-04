@@ -1,7 +1,7 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from services.auth import service as auth_service
@@ -16,6 +16,7 @@ from services.auth.models import (
     ResetPasswordRequest,
     TokenResponse,
 )
+from services.core import rate_limit, security_events
 from services.core.errors import IncorrectPassword, InvalidResetToken
 from services.core.security import (
     access_token_expires_in_seconds,
@@ -43,11 +44,17 @@ FORGOT_PASSWORD_MESSAGE = (
 INVALID_RESET_TOKEN_MESSAGE = "This password reset link is invalid or has expired."
 
 
-def _authenticate(email: str, password: str) -> UserInDB:
+def _authenticate(email: str, password: str, *, address: str) -> UserInDB:
+    # Before any lookup, so a limited caller learns nothing more (OWASP audit SEC-05).
+    rate_limit.enforce(rate_limit.LOGIN_PER_ADDRESS, address, address=address)
+    rate_limit.enforce(
+        rate_limit.LOGIN_PER_ACCOUNT, f"{address}|{rate_limit.account_key(email)}", address=address
+    )
     user = users_service.get_user_by_email(email)
     if user is None:
         # Same cost as a real check, so a wrong email is not distinguishable.
         verify_dummy_password(password)
+        _login_failed("unknown_account", email, address)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -55,6 +62,7 @@ def _authenticate(email: str, password: str) -> UserInDB:
         )
 
     if not verify_password(password, user.hashed_password):
+        _login_failed("wrong_password", email, address)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -62,12 +70,21 @@ def _authenticate(email: str, password: str) -> UserInDB:
         )
 
     if not user.is_active:
+        _login_failed("inactive_account", email, address)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user account",
         )
 
     return user
+
+
+def _login_failed(reason: str, email: str, address: str) -> None:
+    """One security event per failed sign-in (OWASP audit SEC-08): the reason, a
+    hash of the address typed and the caller's address, never the email itself."""
+    security_events.record(
+        "login_failed", reason=reason, account=security_events.account_ref(email), ip=address
+    )
 
 
 def _issue_token(user: UserInDB) -> TokenResponse:
@@ -78,21 +95,24 @@ def _issue_token(user: UserInDB) -> TokenResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest) -> TokenResponse:
+def login(payload: LoginRequest, request: Request) -> TokenResponse:
     """Validate email and password, and return a signed JWT access token."""
-    return _issue_token(_authenticate(payload.email, payload.password))
+    address = rate_limit.client_address(request)
+    return _issue_token(_authenticate(payload.email, payload.password, address=address))
 
 
 @router.post("/token", response_model=TokenResponse)
 def login_for_access_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    request: Request,
 ) -> TokenResponse:
     """OAuth2 password-flow variant of `/auth/login`.
 
     Same credentials, form-encoded, with the email in the `username` field.
     This is the endpoint the Authorize button in `/docs` posts to.
     """
-    return _issue_token(_authenticate(form_data.username, form_data.password))
+    address = rate_limit.client_address(request)
+    return _issue_token(_authenticate(form_data.username, form_data.password, address=address))
 
 
 @router.get("/me", response_model=AuthenticatedUserResponse)
@@ -110,7 +130,11 @@ def read_current_user(current_user: CurrentUser) -> AuthenticatedUserResponse:
     )
 
 
-@router.post("/forgot-password", response_model=MessageResponse)
+@router.post(
+    "/forgot-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit.per_address(rate_limit.FORGOT_PASSWORD_PER_ADDRESS))],
+)
 def forgot_password(
     payload: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
@@ -131,7 +155,11 @@ def forgot_password(
     return MessageResponse(message=FORGOT_PASSWORD_MESSAGE)
 
 
-@router.post("/reset-password", response_model=MessageResponse)
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit.per_address(rate_limit.RESET_PASSWORD_PER_ADDRESS))],
+)
 def reset_password(payload: ResetPasswordRequest) -> MessageResponse:
     """Finish password recovery: exchange a reset token for a new password.
 

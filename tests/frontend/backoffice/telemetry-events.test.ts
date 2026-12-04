@@ -205,6 +205,7 @@ describe("domain service events", () => {
   });
 
   it("emits incident_created with the vocabulary values from the payload", async () => {
+    storeToken("header.payload.signature"); // incident routes are staff-only (SEC-02)
     scriptFetch(jsonResponse(201, { id: "22222222-2222-4222-8222-222222222222", title: "t", status: "open", branch: "la_warehouse" }));
 
     await createIncident({ title: "t", description: "d", category: "lost_parcel", status: "open", origin: "branch", branch: "la_warehouse" });

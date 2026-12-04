@@ -1,18 +1,14 @@
 /**
  * HTTP access to `/api/incidents`.
  *
- * These calls use `requestApi`, not `requestAuthenticatedApi`: the incident
- * routes carry no token requirement, because at TrackFlow anyone in the company
- * reports incidents. The screens still sit inside the `(protected)` group, so a
- * signed-out visitor never reaches them - but sending a bearer token the API
- * does not read, through a helper whose whole job is to handle the 401 that
- * cannot happen, would describe a contract that does not exist.
- *
- * If the incident routes are ever put behind auth, this is the one file that
- * changes.
+ * Every call carries the session token (`requestAuthenticatedApi`): since the OWASP
+ * Top 10 audit (SEC-02, 2026-11-30) the incident routes are staff-only, so a call
+ * without a token is a 401 and a customer account gets 403. Until then the routes
+ * needed no token and this file used `requestApi`; the audit's change landed here,
+ * as this comment said it would.
  */
 
-import { parseResponseJson, requestApi } from "@/lib/api-client";
+import { parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
 import { track } from "@/services/telemetry-service";
 import {
   normalizeIncident,
@@ -50,7 +46,7 @@ function buildIncidentsQuery(filters?: Partial<IncidentFilters>): string {
 }
 
 export async function fetchIncidents(filters?: Partial<IncidentFilters>): Promise<Incident[]> {
-  const response = await requestApi(`/api/incidents${buildIncidentsQuery(filters)}`);
+  const response = await requestAuthenticatedApi(`/api/incidents${buildIncidentsQuery(filters)}`);
   const incidents = normalizeIncidents(await parseResponseJson(response));
 
   const filterKeys = (Object.keys(filters ?? {}) as Array<keyof IncidentFilters>).filter((key) => Boolean(filters?.[key]));
@@ -62,13 +58,13 @@ export async function fetchIncidents(filters?: Partial<IncidentFilters>): Promis
 }
 
 export async function fetchIncidentSummary(): Promise<IncidentSummary> {
-  const response = await requestApi("/api/incidents/summary");
+  const response = await requestAuthenticatedApi("/api/incidents/summary");
 
   return normalizeIncidentSummary(await parseResponseJson(response));
 }
 
 export async function createIncident(payload: IncidentCreatePayload): Promise<IncidentCreated> {
-  const response = await requestApi("/api/incidents", {
+  const response = await requestAuthenticatedApi("/api/incidents", {
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
@@ -86,7 +82,7 @@ export async function createIncident(payload: IncidentCreatePayload): Promise<In
 }
 
 export async function updateIncidentStatus(id: string, status: IncidentStatus): Promise<Incident> {
-  const response = await requestApi(`/api/incidents/${encodeURIComponent(id)}/status`, {
+  const response = await requestAuthenticatedApi(`/api/incidents/${encodeURIComponent(id)}/status`, {
     method: "PATCH",
     headers: JSON_HEADERS,
     body: JSON.stringify({ status }),

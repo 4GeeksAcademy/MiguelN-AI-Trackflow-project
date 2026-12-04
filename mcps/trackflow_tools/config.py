@@ -71,9 +71,11 @@ class McpServerSettings(BaseSettings):
     # The services this server exposes. It calls them over HTTP, never by import.
     incidents_api_url: str = DEFAULT_SERVICE_URL
     inventory_api_url: str = DEFAULT_SERVICE_URL
-    # The inventory routes require a TrackFlow login. The server signs in as this
-    # service account; MCP clients never see these credentials, and their own
-    # OAuth tokens are never forwarded to the services.
+    # The incident and inventory routes require a TrackFlow staff login (OWASP
+    # audit SEC-01/SEC-02). The server signs in as this service account, which
+    # must have the `manager` role (staff, not admin); MCP clients never see these
+    # credentials, and their own OAuth tokens are never forwarded to the services.
+    # The names keep their original MCP_INVENTORY_ prefix.
     inventory_email: str | None = None
     inventory_password: SecretStr | None = None
     upstream_timeout_seconds: float = Field(

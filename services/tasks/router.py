@@ -1,10 +1,8 @@
 """`GET /tasks/{task_id}`: the status of a task an endpoint enqueued (DEV-55).
 
-Public, like `POST /telemetry/report`, the only endpoint that enqueues today:
-a token on this side alone would let an anonymous caller start a report it
-could never read. Task ids are random UUID4s and the report holds aggregates
-only. The first task whose result is sensitive must protect both its POST
-and this GET, for instance by recording the caller with the `SENT` marker.
+Staff only, like `POST /telemetry/report`, the only endpoint that enqueues
+today: the report is internal operations data, so both sides of it need a
+staff token (OWASP audit SEC-01). Task ids are random UUID4s on top of that.
 """
 
 import logging
@@ -12,6 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
+from services.auth.dependencies import StaffUser
 from services.tasks import service
 from services.tasks.models import TaskStatus
 
@@ -21,7 +20,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 @router.get("/{task_id}", response_model=TaskStatus)
-def get_task(task_id: UUID) -> TaskStatus:
+def get_task(task_id: UUID, user: StaffUser) -> TaskStatus:
     """`pending`, `started`, `success` with the result, or `failure`.
 
     404 when the id is unknown or its result expired (after 24 hours); 503 when

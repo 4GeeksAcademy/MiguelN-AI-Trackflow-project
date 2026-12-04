@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from services.auth.dependencies import StaffUser
 from services.tasks.models import TaskAccepted
 from services.tasks.service import TaskQueueUnavailable, enqueue
 from services.telemetry import report, service
@@ -67,6 +68,7 @@ async def receive_events(request: Request) -> TelemetryReceipt:
 @router.post("/report", status_code=status.HTTP_202_ACCEPTED, response_model=TaskAccepted)
 def request_report(
     response: Response,
+    user: StaffUser,
     start_date: datetime | None = Query(
         default=None,
         description="Start of the period, inclusive, in ISO 8601. Read as UTC without an "
@@ -79,6 +81,8 @@ def request_report(
     ),
 ) -> TaskAccepted:
     """Queue the operational metrics for the period and answer at once with the task id.
+
+    Staff only: the metrics are internal operations data (OWASP audit SEC-01).
 
     The period is resolved here, at request time, so "the last seven days"
     means the seven days before this request, however long the task waits in

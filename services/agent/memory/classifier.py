@@ -36,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from data.process import knowledge_base
 from data.process.knowledge_base import KnowledgeBaseError
+from services.agent.guardrails import isolation
 from services.agent.memory import policy
 from services.agent.memory.store import ReplyDecision
 from services.agent.planner import _inline_refs
@@ -98,12 +99,22 @@ def tool_definitions() -> list[ChatCompletionToolParam]:
 
 
 def build_messages(message: str, proposal: dict[str, Any]) -> list[ChatCompletionMessageParam]:
+    """The fixed prompt, then the proposal and the reply, each enveloped as data.
+
+    Both texts came from outside the prompt (the proposal was drafted from an
+    earlier message), so neither may read as an instruction (NIST audit, SEC-27).
+    `decide()` still compares the decision span with the raw message.
+    """
     pending = f'"{proposal["content"]}"'
     if proposal.get("replaces_content"):
         pending += f' (it would replace: "{proposal["replaces_content"]}")'
+    user = (
+        f"PENDING PROPOSAL\n{isolation.envelope('memory_proposal', pending)}\n\n"
+        f"MESSAGE\n{isolation.envelope('customer_message', message)}"
+    )
     return [
         {"role": "system", "content": CLASSIFIER_PROMPT},
-        {"role": "user", "content": f"PENDING PROPOSAL\n{pending}\n\nMESSAGE\n{message}"},
+        {"role": "user", "content": user},
     ]
 
 

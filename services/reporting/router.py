@@ -21,7 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from data.pipelines import run_log
 from data.pipelines.weekly_warehouse_client_performance import queries, trigger
-from services.auth.dependencies import CurrentUser
+from services.auth.dependencies import StaffUser
 from services.inventory.database import get_engine
 from services.reporting.models import (
     PipelineRunAccepted,
@@ -32,6 +32,8 @@ from services.reporting.models import (
 
 logger = logging.getLogger("api.reporting")
 
+# Staff only: per-client volumes are confidential to each brand (B2B), and a
+# customer account must not read or trigger them (OWASP audit SEC-01).
 router = APIRouter(prefix="/reporting", tags=["reporting"])
 
 
@@ -55,7 +57,7 @@ def _today() -> datetime:
 
 @router.get("/weekly-warehouse-client-performance", response_model=WeeklyPerformance)
 def get_weekly_warehouse_client_performance(
-    user: CurrentUser,
+    user: StaffUser,
     week_start: date | None = Query(
         default=None,
         description="Monday of the ISO week (UTC). Defaults to the most recent computed week.",
@@ -88,7 +90,7 @@ def get_weekly_warehouse_client_performance(
 
 
 @router.get("/pipeline-runs/latest", response_model=PipelineRunStatus)
-def get_latest_pipeline_run(user: CurrentUser) -> PipelineRunStatus:
+def get_latest_pipeline_run(user: StaffUser) -> PipelineRunStatus:
     """Status and metadata of the latest run, plus whether the report is stale."""
     try:
         run: dict[str, Any] | None = queries.get_pipeline_status(get_engine(), _today())
@@ -105,7 +107,7 @@ def get_latest_pipeline_run(user: CurrentUser) -> PipelineRunStatus:
     status_code=status.HTTP_202_ACCEPTED,
 )
 def trigger_pipeline_run(
-    user: CurrentUser, payload: PipelineRunRequest | None = None
+    user: StaffUser, payload: PipelineRunRequest | None = None
 ) -> PipelineRunAccepted:
     """Schedule a manual run and return without waiting for it.
 

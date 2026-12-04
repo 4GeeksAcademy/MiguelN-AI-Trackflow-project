@@ -1,6 +1,141 @@
 # Development Progress
 
-Last updated: 2026-11-29
+Last updated: 2026-12-04
+
+## Update 2026-12-04 - Local `main` synced with GitHub; old ticket screenshots removed
+
+Goals accomplished.
+- **Problem:** on this Mac, `main` could neither be pushed nor pulled. It had been switched to while still at `189cb3c` (before PRs #9 and #10), and a commit was made on top of it (`e4650d5` "latest version update", which deletes the root `lead-instr.png` and `stages-todo.png`). Meanwhile PRs #9 (OWASP audit) and #10 (NIST AI security) had been merged on GitHub, and both updated those same two images. Git cannot settle "deleted here, changed there" on its own, so `git pull` stopped with a modify/delete conflict and the push was rejected as non-fast-forward.
+- **Fix:** `origin/main` (`4d20d54`) merged into local `main`. The conflict was settled as the developer chose: the two images stay deleted (they are the per-milestone ticket and checklist; the next milestone brings new ones). Docs that cite them by name are unchanged, because they only name them as sources. The merged tree is exactly GitHub's `main` minus those two files, plus this entry. It brings no code changes.
+- **Verification on the merged tree:** backend full suite **2610 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before; same as the 2026-11-30 baseline); Jest **581 passed** (website 170, backoffice 411); `tsc` and ESLint clean in both apps; mypy only the 13 known pre-existing findings. `ruff format --check` flags 6 files and `ruff check --isolated` one E501 (`data/process/knowledge_base.py:513`), all present before PRs #9/#10, so they were left untouched.
+
+Still missing / next goals:
+1. Carried over from 2026-11-30 (see that entry): the developer rotates `LLM_API_KEY`, sets `QDRANT_API_KEY` and runs `chmod 600 .env`; the open NIST roadmap items (report §8-§9, SEC-34 to SEC-39, D-4, R-3).
+2. Drop the next milestone's `lead-instr.png` / `stages-todo.png` into the repo root when it starts.
+3. Optional cleanup: the 6 pre-existing `ruff format` findings and the one E501 (only when that code is next edited).
+
+## Update 2026-11-30 (later) - NIST AI-security audit: inventory, security by design, report on the six functions
+
+Goals accomplished.
+- **Ticket:** the new `lead-instr.png` and `stages-todo.png` (Compliance Lead: an inventory of AI systems with owners, a NIST report on Govern/Identify/Protect/Detect/Respond/Recover with a prioritized roadmap, and the urgent protections, especially prompt injection and secrets, each with a reproducible test). Briefing `AI-integration-secure-practices.md` §2-§6. Branch `feature/nist-security-practices`, audited commit `26a565f`.
+- **Decided with the developer** (all four were the recommended options):
+  - guard `/knowledge/query` and keep the endpoint;
+  - the MCP server refuses final incident statuses, and a person finishes them in the backoffice;
+  - an incident runbook plus a kill switch;
+  - the full RFP fix, with the pure guard modules moved to `packages/shared`.
+- **Step 0 (docs only):** the README section "AI security: where a language model receives external input", the inputs LLM-01..LLM-13 and five gaps.
+- **Phase 1, inventory and governance:**
+  - `docs/security/ai-inventory.md`: AI-01..AI-12, with business and technical owners, the six model call sites, and the third-party "who controls what" table;
+  - `tests/security/test_ai_inventory.py` finds every model call by syntax tree and fails on an unlisted one.
+- **Phase 2, security by design** (findings SEC-24..SEC-33, all fixed):
+  - SEC-24: `/knowledge/query` now goes through `services/knowledge/service.py`: input guard, chunk sanitizing, envelopes, separated prompt (`rag.SYSTEM_PROMPT` + `respond.INSTRUCTION_HIERARCHY`), output guard, guardrail events. `rag.complete` added.
+  - The guard modules moved: `normalize`, `input_guard` and `isolation` are now in `packages/shared/trackflow_shared/guardrails/` (re-export shims in the agent; `py.typed` added). The graph fingerprint is unchanged.
+  - SEC-25/26:
+    - `isolation.sanitize_document` (narrow document rules; zero findings on the three sample RFPs, real requirements kept);
+    - `convert_to_markdown` cleans the RFP, and a quarantined one is discarded without a model call;
+    - every RFP-quoted field is enveloped, and no client name goes into a system prompt;
+    - proposal KB passages are sanitized and enveloped.
+  - SEC-27: the memory classifier's inputs are enveloped.
+  - SEC-28: `QDRANT_API_KEY` is wired to Qdrant and the API in Compose (tested on v1.20.0: empty = open, set = 401 without it).
+  - SEC-29: MCP `update_incident_status` refuses `resolved`/`discarded` with `human_confirmation_required`; `docs/mcp/TOOLS.md` regenerated.
+  - SEC-30: assistant 300/day per account, RFP uploads 10/h, decisions 30/h.
+  - SEC-31:
+    - `jwt_secret_key` and `resend_api_key` are now `SecretStr`;
+    - RAG settings errors name fields only. Confirmed live: the old message quoted `.env` values, including the end of a real key.
+  - SEC-33: the kill switch `AI_MODEL_CALLS_ENABLED` (`services/core/ai_switch.py` on the routes; `ModelCallsPaused` at `generation_endpoint()`/`embedding_endpoint()` as the backstop).
+  - New tests in `tests/security/`: inventory, shared guardrails, knowledge guard, RFP injection, prompt separation, secrets hygiene, kill switch, traceability, irreversible actions (a POLICY of every tool a model can call), model output sinks, and 3 rate-limit tests.
+- **Phase 3, report:**
+  - `docs/security/nist-ai-report.md`: six functions, 30 actions (P0 done / P1 / P2), the briefing's §4 and §5 sections, register SEC-24..SEC-39, risks and mitigations for the open items, the checklist appendix;
+  - `docs/security/indirect-prompt-injection.md` and `docs/security/ai-incident-runbook.md`;
+  - notes in the RAG, MCP, harness and RFP design docs; `.env.example` (`QDRANT_API_KEY`, `AI_MODEL_CALLS_ENABLED`); npm `security:ai` and `security:ai:probe`.
+- **Proof:**
+  - `audit/nist/probe.py` (offline, recording fake models): **16 open items on `26a565f` → 0**;
+  - `tests/security` on `26a565f` with the new files copied in: 9 failed, 6 files not importable, 60 passed → **114 passed**.
+- **Verification:**
+  - backend full suite **2610 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before);
+  - ruff format, and `ruff check --isolated` with the repo selection, clean on the changed files (except one pre-existing E501 in `knowledge_base.py`);
+  - mypy: only the 13 known pre-existing findings.
+  - No UI files changed, so Jest and tsc were not rerun.
+- **Environment:**
+  - Docker Desktop was running; two throwaway Qdrant containers (ports 16333/16343) were removed after the API-key test;
+  - the baseline worktree was removed;
+  - a non-isolated `ruff --fix` had rewritten untouched code; reverted (see the memory note).
+
+Still missing / next goals.
+1. **The developer, now:** rotate `LLM_API_KEY` at the 4Geeks gateway. While confirming SEC-31, the old error printed the end of a `.env` value into the session output.
+2. **The developer:**
+   - set `QDRANT_API_KEY` in `.env`, then `docker compose up -d --force-recreate qdrant api`;
+   - `chmod 600 .env` (SEC-11).
+3. Open in the report (§8 and §9):
+   - SEC-34: data processing agreement and transfer basis for the LLM gateway; name a DPO or privacy contact (P1);
+   - SEC-36: alerting on guardrail and security events (P1);
+   - D-4: a CI security gate (P1);
+   - R-3: a runbook rehearsal (P1);
+   - SEC-37: a command to retire one memory (P1), and store backups (P2);
+   - SEC-35: per-component LLM keys (P2);
+   - SEC-38: the person behind an MCP call in the audit log (P2);
+   - SEC-39: a KB chunk integrity manifest (P2).
+4. Optional live check (spends gateway credit): `npm run rfp:smoke` and one `/knowledge/query` against the real models.
+5. Commit when asked (AGENTS.md workflow). Decide then about the ticket PNGs: the new versions are untracked, and the index still stages deleting the old ones.
+
+
+## Update 2026-11-30 - Security: server hardening and the OWASP Top 10 audit, critical vulnerabilities fixed
+
+Goals accomplished.
+- **Ticket:** `lead-instr.png` + `stages-todo.png` (server hardening → OWASP Top 10 audit → remediation), guided by the briefing `AI-integration-secure-practices.md` (§3 inventory, §4 injection cases, §5 irreversible actions, §7 audit scope). Branch `feature/owasp-top10-audit`, audited commit `189cb3c`.
+- **Decided with the developer:**
+  - hardening as a script, proven on a throwaway Ubuntu 24.04 server (no production server exists);
+  - customers (self-registered, `user`) keep only their own account, the support assistant and the knowledge base, and everything else is staff-only;
+  - the incident routes become staff-only, with the MCP server signing in;
+  - for the Mac, the commands are written down and the developer runs the sudo part;
+  - the report uses OWASP 2025 IDs with a 2021 column.
+- **Baseline first:** `docs/security/baseline-2026-11-30.md`, evidence in `audit/security/before/` (route inventory, npm/pip audits, the Mac's state).
+- **Phase 1, server hardening** (`docs/security/hardening.md`):
+  - `deploy/hardening/harden.sh`: ops user `trackflow` with SSH key and sudo-with-password; service user `trackflow-app` with no login; root locked; the sshd drop-in `10-trackflow-hardening.conf` (beats cloud-init's 50-); the folders `/opt`, `/etc`, `/var/lib`, `/var/log/trackflow`; ufw 22-limited/80/443.
+  - `check.sh` and `test/prove.sh`: before 16 failed checks and root logs in with a password; after all pass, root is denied, and only 22/80/443 are reachable.
+  - `deploy/caddy/Caddyfile` (TLS, HSTS, docs hidden) and `deploy/systemd/trackflow-api.service`.
+  - Docker images run as non-root (`app` 10001, `node`); every Compose port is on 127.0.0.1; local Next/Flask servers bind 127.0.0.1.
+  - `macos-workstation.sh --check/--apply`.
+- **Phase 2, audit:** `docs/security/owasp-top10-audit.md`. Ten categories × backend/frontend/agent lanes, applies or doesn't, file:line evidence, findings register SEC-01..SEC-23, owners, GDPR/CCPA-CPRA, briefing §4 and §5.
+- **Phase 3, remediation** (every critical fixed, before/after in `audit/security/`):
+  - SEC-01: customer accounts reached internal data → `require_staff` on suppliers, inventory, reporting, `GET /users`, telemetry report and tasks; `GET /users/{id}` self-or-staff.
+  - SEC-02: incidents had no auth → staff-only, and the MCP `IncidentsApi` signs in (`_SignedInService`).
+  - SEC-03: the server (Phase 1).
+  - SEC-04: `next` 16.2.7 critical → 16.4.6 + `npm audit fix`.
+  - High:
+    - SEC-05: rate limits (`services/core/rate_limit.py`);
+    - SEC-06: customers no longer get unvalidated chat tokens;
+    - SEC-07: backoffice `StaffGate` + `lib/access.ts`;
+    - SEC-12: TLS via Caddy.
+  - Medium:
+    - SEC-08: `api.security` events;
+    - SEC-09: security headers (`SecurityMiddleware`, `next.config.ts`);
+    - SEC-10: 4 Python packages patched with `uv lock --upgrade-package`;
+    - SEC-22: the briefing's carrier directive planted in data is now removed by two isolation patterns (0 false positives over 8,984 texts).
+  - A regression found while updating the docs and fixed: the backoffice incidents service called the API without a token (`requestApi` → `requestAuthenticatedApi`).
+- **Proof:**
+  - `audit/security/probe.py`: 20 open items on `189cb3c` → 0;
+  - the new security tests: 30 failures on `189cb3c` → 64 passes;
+  - route inventory: unauthenticated 17 → 10 (6 public by design + 4 docs), staff-only 11 → 34;
+  - npm critical/high 1/8 and 1/6 → 0/0;
+  - Python advisories 11 → 3 (python-jose/ecdsa, no fix released).
+- **Verification:**
+  - backend full suite **2557 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before);
+  - Jest website 170, backoffice 411;
+  - `tsc` and ESLint clean in both apps;
+  - ruff clean on the changed files; mypy clean except the known pydantic-settings false positive;
+  - `caddy validate` and `systemd-analyze verify` pass;
+  - images built and checked non-root.
+- **Environment:** Docker Desktop must be started for `prove.sh` and the image checks (CLI at `/Applications/Docker.app/Contents/Resources/bin`). The full pytest run needs `DYLD_LIBRARY_PATH=.venv/lib/python3.14/site-packages/sklearn/.dylibs` with `.venv/bin/python` (XGBoost).
+
+Still missing / next goals.
+1. **The developer:** run `deploy/hardening/macos-workstation.sh --apply`, turn off File Sharing/Screen Sharing/AirPlay in System Settings, then save `--check` as `audit/security/after/macos-workstation.txt` (SEC-11).
+2. **The developer:** promote the MCP service account to manager (`uv run seed-user --email mcp-inventory@trackflow.com --role manager`); otherwise the MCP tools answer `upstream_auth_failed`.
+3. Existing Docker volumes from the root images: one-time `chown` (docs/DOCKER-DEV.md).
+4. Open findings (docs/security/owasp-top10-audit.md §7): python-jose → PyJWT (SEC-10), Tailwind CDN (SEC-13), Postgres `verify-full` (SEC-14), httpOnly cookie + CSP (SEC-15, SEC-21), drop `?token=` on the chat socket (SEC-16), CI scanning/SBOM (SEC-19), alerting on security events (SEC-20), a narrower MCP role (SEC-23); rate limits in Redis before running several workers.
+5. When a server exists: run `harden.sh` on it and keep its `check.sh` output; add the production origins to CORS.
+6. Commit when asked (AGENTS.md workflow). The staged deletions of `lead-instr.png` / `stages-todo.png` predate this work and need a decision.
+
 
 ## Update 2026-11-29 - `main` merged into `feature/websocket-chat`; the chat now runs customers as customers
 

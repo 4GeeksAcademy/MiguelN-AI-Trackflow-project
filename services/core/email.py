@@ -35,7 +35,7 @@ def _send_via_resend(sender: str, recipient: str, subject: str, html: str, text:
     settings = get_settings()
     # The SDK reads its credential from module state; set it per call so a
     # rotated key is picked up without a restart.
-    resend.api_key = settings.resend_api_key
+    resend.api_key = settings.resend_api_key.get_secret_value() if settings.resend_api_key else None
 
     params: resend.Emails.SendParams = {
         "from": sender,

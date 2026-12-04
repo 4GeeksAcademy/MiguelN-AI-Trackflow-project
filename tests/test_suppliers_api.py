@@ -1,3 +1,7 @@
+from services.users import service as users_service
+from services.users.models import Role, UserUpdate
+
+
 def authenticated_headers(client):
     credentials = {
         "email": "supplier-audit@trackflow.com",
@@ -5,6 +9,8 @@ def authenticated_headers(client):
     }
     registered = client.post("/users", json=credentials)
     assert registered.status_code == 201
+    # Supplier routes are staff-only (OWASP audit SEC-01): a manager account.
+    users_service.update_user(registered.json()["id"], UserUpdate(role=Role.MANAGER))
     token = client.post("/auth/login", json=credentials).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

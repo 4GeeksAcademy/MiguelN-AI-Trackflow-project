@@ -22,7 +22,7 @@ The agent itself is now one of those clients ([`docs/agent/agent-graph.md`](../a
  (langchain-mcp-   │   HTTP + Bearer  Host/Origin guard (DNS rebinding)
   adapters)        ├─────────────────▶ MCP Auth: JWT signature, exp, iss, aud     ┌▶ Incidents Manager
  MCP Playground ───┤   token          AuthContextBridge                          │  /api/incidents
- other teams ──────┘                  FastMCP: audit → errors → read-only guard   │  (no auth)
+ other teams ──────┘                  FastMCP: audit → errors → read-only guard   │  (staff token)
                                                → scope guard → tool ──── HTTP ───┤
         ▲                                                                         └▶ Inventory
         │ token (client credentials / authorization code)                           /inventory/... (GET only,
@@ -119,8 +119,8 @@ Full schemas: [`TOOLS.md`](TOOLS.md).
 `mcpauth` 0.2's built-in `"jwt"` mode creates a new `PyJWKClient` for every request, so it would download the JWKS again, synchronously, each time. `make_verifier` composes MCP Auth's own `create_verify_jwt` with **one cached** `PyJWKClient` (re-read hourly, or when a new `kid` appears), plus MCP Auth's `TokenVerifier` for the issuer. The validation is still MCP Auth's, and its failures are still MCP Auth's 401s. A test proves the JWKS is fetched once.
 
 **Token passthrough is not done.** The client's token is never forwarded to the services:
-- the incident routes need no credentials ([`docs/INCIDENTS.md`](../INCIDENTS.md));
-- the inventory routes get the server's own service-account token (`MCP_INVENTORY_EMAIL` / `MCP_INVENTORY_PASSWORD`), cached until 60 s before it expires, with one re-sign-in on a 401.
+- the incident and the inventory routes both get the server's own service-account token (`MCP_INVENTORY_EMAIL` / `MCP_INVENTORY_PASSWORD`, the `_SignedInService` base in `upstream.py`), cached until 60 s before it expires, with one re-sign-in on a 401. One account (one token) per API URL.
+- Since the OWASP Top 10 audit (SEC-02) the incident routes are staff-only, so the account needs the `manager` role (`uv run seed-user --email … --role manager`). Without a configured account the server refuses with `upstream_auth_failed` / `not_configured`; it never calls anonymously. The audit log lists the sign-in (`POST /auth/login`) among a call's upstream requests.
 
 ## Errors and exit codes
 
@@ -267,6 +267,15 @@ Still to do with the real Auth0 tenant and in the Playground: [`PLAYGROUND.md`](
 | `test_mcp_discovery.py` | Every tool has a description with "Use it when", its scopes and errors, annotations, `_meta.required_scopes`, an output schema and described inputs; `TOOLS.md` matches `tools/list`; CLI exit codes 2, 3 and 5 |
 | `test_mcp_audit_log.py` | One record per call (tool, client, scopes, arguments, outcome, upstream); refusals logged with their code; no free text or token in the log |
 | `test_agent_over_mcp.py` | **The agent through the real server on a local port**: tickets, searches, not found, stock by name and SKU, `insufficient_scope` when the agent lacks a scope, an unverifiable token retried once and refused, a down server; and the whole graph answering from MCP with the same routing decisions, or falling back honestly |
+
+## Since the NIST audit (2026-11-30): final statuses need a person
+
+`update_incident_status` refuses `resolved` and `discarded` with the new error `human_confirmation_required`, before any call to the Incidents Manager (SEC-29 in the [NIST report](../security/nist-ai-report.md)). An incident in either status can never be reopened, and an MCP client is often a model acting for someone, so a person makes that change in the backoffice (Incidents).
+- The set of statuses is derived from the shared lifecycle (`HUMAN_ONLY_STATUSES` in `tools/incidents.py`), so a new final status is covered without a code change.
+- `open → in_progress` and `create_incident` still work.
+- The tool description and [TOOLS.md](TOOLS.md) were regenerated.
+- The audit log records the refusal, with no upstream call.
+- Tests: `tests/mcps/test_mcp_tools.py::test_a_final_status_needs_a_person_and_never_reaches_the_service`, and the action policy in `tests/security/test_irreversible_actions.py`.
 
 ## Known limitations
 

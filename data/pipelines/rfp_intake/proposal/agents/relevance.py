@@ -128,7 +128,8 @@ def system_prompt(assignment: dict[str, Any]) -> str:
     ]
     listed = "; ".join(f"{other.name} ({other.contributes.lower()})" for other in others)
     return SYSTEM_TEMPLATE.format(
-        client=assignment.get("client_name") or "a prospective client",
+        # Never the RFP's own client name in the system prompt (NIST audit, SEC-25).
+        client="a prospective client",
         department_name=assignment["department_name"],
         contributes=DEPARTMENT_BY_ID[dept].contributes.lower(),
         others=f"Other sections of the same proposal cover: {listed}. " if listed else "",

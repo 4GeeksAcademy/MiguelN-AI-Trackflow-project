@@ -13,10 +13,12 @@ allowed to carry on either side of it.
 
 import pytest
 
+from tests.auth_support import as_staff
 from tests.conftest import VALID_INCIDENT
 
 
 def test_incident_route_answers_validation_with_400_and_one_field(client):
+    as_staff(client)  # the incident routes are staff-only (SEC-02)
     response = client.post("/api/incidents", json={})
 
     assert response.status_code == 400
@@ -49,6 +51,7 @@ def test_reset_password_keeps_422_for_a_short_password(client):
 
 
 def test_a_bad_query_parameter_on_an_incident_route_is_a_400(client):
+    as_staff(client)
     response = client.get("/api/incidents?status=nonsense")
 
     assert response.status_code == 400
@@ -57,6 +60,7 @@ def test_a_bad_query_parameter_on_an_incident_route_is_a_400(client):
 
 def test_the_incident_prefix_is_read_from_the_router(client):
     """The scope follows the router, so moving the prefix moves the behaviour."""
+    as_staff(client)
     from services.incidents.router import router
 
     response = client.post(f"{router.prefix}", json={})
@@ -128,6 +132,8 @@ def test_a_configuration_error_names_the_setting_but_never_its_value(monkeypatch
 
 def test_an_unreadable_stored_incident_is_skipped_not_a_500(client):
     from services.incidents.db import get_table
+
+    as_staff(client)
 
     assert client.post("/api/incidents", json=VALID_INCIDENT).status_code == 201
     get_table().insert({"id": "broken", "title": "No other fields"})

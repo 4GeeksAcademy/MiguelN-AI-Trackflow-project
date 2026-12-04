@@ -44,7 +44,7 @@ dateparser==1.4.3
 defusedxml==0.7.1
 deprecation==2.1.0
 distro==1.9.0
-dnspython==2.8.0
+dnspython==2.9.2
 docker==7.2.0
 docstring-parser==0.18.0
 ecdsa==0.19.2
@@ -125,11 +125,11 @@ numpy==2.4.6 ; python_full_version < '3.12'
 numpy==2.5.4 ; python_full_version >= '3.12'
 nvidia-nccl-cu12==2.32.3 ; python_full_version < '3.12' and sys_platform == 'linux'
 nvidia-nccl-cu13==2.32.3 ; python_full_version >= '3.12' and sys_platform == 'linux'
-oauthlib==4.0.0
+oauthlib==4.0.1
 onnxruntime==1.32.0
 openai==3.46.0
 openapi-pydantic==0.6.0
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.2
 orjson==3.13.0
 ormsgpack==1.13.1
 packaging==26.3
@@ -155,7 +155,7 @@ psycopg-pool==3.3.3
 psycopg2-binary==2.9.13
 py-key-value-aio==0.4.6
 py-readability-metrics==1.4.5
-pyasn1==0.6.4
+pyasn1==0.6.5
 pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
 pydantic==2.13.5
 pydantic-core==2.46.5

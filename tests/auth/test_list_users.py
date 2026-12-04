@@ -5,7 +5,6 @@ it is attached). What it decides is what the list contains - and that one
 damaged record cannot take the whole list down.
 """
 
-from services.auth.dependencies import get_current_user
 from services.core.db import get_table
 from services.users import router as users_router
 from services.users import service as users_service
@@ -46,13 +45,16 @@ def test_one_unreadable_row_is_skipped_and_logged_not_a_500(make_user, caplog):
     assert "broken-row" in caplog.text
 
 
-def test_any_signed_in_user_can_list_every_account(make_user, access_token_for):
-    """Pinned, not endorsed: whether this should be admin-only is an open
-    question (TESTING.md). The session gate is the route's only check."""
-    plain = make_user(email="plain@trackflow.com")
-    make_user(email="boss@trackflow.com", role=Role.ADMIN)
+def test_only_staff_can_list_every_account(client):
+    """OWASP audit SEC-01: the open question (TESTING.md) is settled. Listing every
+    account's email and role is for staff; a customer gets 403, no token 401."""
+    from tests.auth_support import customer_headers, staff_headers
 
-    get_current_user(access_token_for(plain))
-    listed = users_router.list_users()
-
-    assert {user.email for user in listed} == {"plain@trackflow.com", "boss@trackflow.com"}
+    assert client.get("/users").status_code == 401
+    assert client.get("/users", headers=customer_headers(client)).status_code == 403
+    listed = client.get("/users", headers=staff_headers(client))
+    assert listed.status_code == 200
+    assert {user["email"] for user in listed.json()} == {
+        "customer@example.com",
+        "ops-staff@trackflow.com",
+    }

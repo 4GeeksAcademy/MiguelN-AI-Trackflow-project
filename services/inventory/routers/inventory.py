@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 from sqlmodel import Session
 
-from services.auth.dependencies import CurrentUser
+from services.auth.dependencies import StaffUser
 from services.inventory import service
 from services.inventory.database import get_db
 from services.inventory.models import Warehouse
@@ -19,13 +19,15 @@ from services.inventory.schemas import (
     ProductResponse,
 )
 
+# Staff only (admin/manager): stock and order history are internal operations
+# data. A self-registered account is a customer and gets 403 (OWASP audit SEC-01).
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 InventorySession = Annotated[Session, Depends(get_db)]
 
 
 @router.get("/products", response_model=list[ProductResponse])
 def list_products(
-    user: CurrentUser,
+    user: StaffUser,
     session: InventorySession,
     warehouse: Warehouse | None = None,
     sku: str | None = None,
@@ -36,7 +38,7 @@ def list_products(
 @router.post("/products", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 def create_product(
     payload: ProductCreate,
-    user: CurrentUser,
+    user: StaffUser,
     session: InventorySession,
 ) -> ProductResponse:
     return service.create_product(session, payload)
@@ -49,7 +51,7 @@ def create_product(
 )
 def create_inbound(
     payload: InboundOrderCreate,
-    user: CurrentUser,
+    user: StaffUser,
     session: InventorySession,
 ) -> InboundOrderConfirmation:
     order = service.create_inbound(session, payload, UUID(user.id))
@@ -67,7 +69,7 @@ def create_inbound(
 )
 def create_outbound(
     payload: OutboundOrderCreate,
-    user: CurrentUser,
+    user: StaffUser,
     session: InventorySession,
 ) -> OutboundOrderConfirmation:
     order = service.create_outbound(session, payload, UUID(user.id))
@@ -79,16 +81,14 @@ def create_outbound(
 
 
 @router.get("/products/{id}", response_model=ProductAvailability)
-def get_product(
-    id: UUID, user: CurrentUser, session: InventorySession
-) -> ProductAvailability:
+def get_product(id: UUID, user: StaffUser, session: InventorySession) -> ProductAvailability:
     product = service.get_product(session, id)
     return ProductAvailability(id=product.id, current_stock=product.current_stock)
 
 
 @router.get("/orders", response_model=list[OrderHistoryItem])
 def list_orders(
-    user: CurrentUser,
+    user: StaffUser,
     session: InventorySession,
     warehouse: Warehouse | None = None,
     product_id: UUID | None = None,

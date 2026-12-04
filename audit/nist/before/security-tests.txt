@@ -1,0 +1,21 @@
+# NIST audit - tests/security on the audited commit 26a565f, before the fixes.
+# A git worktree of 26a565f with this cycle's tests/security files copied in, run as:
+#   PYTHONPATH=<worktree>:<worktree>/packages/shared .venv/bin/python -m pytest tests/security -q --continue-on-collection-errors
+# A file that cannot import a module the fixes add fails as a whole (collection error).
+
+FAILED tests/security/test_ai_inventory.py::test_every_model_call_site_is_in_the_inventory
+FAILED tests/security/test_ai_inventory.py::test_every_call_site_row_points_at_a_listed_system
+FAILED tests/security/test_ai_inventory.py::test_every_system_has_both_owners
+FAILED tests/security/test_prompt_separation.py::test_the_classifier_envelopes_the_reply_and_the_proposal
+FAILED tests/security/test_prompt_separation.py::test_a_reply_cannot_close_its_own_envelope
+FAILED tests/security/test_secrets_hygiene.py::test_every_secret_setting_is_a_secret_str
+FAILED tests/security/test_secrets_hygiene.py::test_the_signing_key_never_prints
+FAILED tests/security/test_secrets_hygiene.py::test_a_rag_configuration_error_names_settings_never_values[broken0]
+FAILED tests/security/test_secrets_hygiene.py::test_a_rag_configuration_error_names_settings_never_values[broken1]
+ERROR tests/security/test_irreversible_actions.py
+ERROR tests/security/test_kill_switch.py
+ERROR tests/security/test_knowledge_guard.py
+ERROR tests/security/test_rate_limit.py
+ERROR tests/security/test_rfp_injection.py
+ERROR tests/security/test_shared_guardrails.py
+9 failed, 60 passed, 6 errors in 24.86s

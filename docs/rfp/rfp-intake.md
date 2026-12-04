@@ -270,6 +270,21 @@ LLM_TIMEOUT_SECONDS=120 npm run rfp:smoke           # the three samples, live, o
 - **`tests/frontend/backoffice/rfp.test.ts`:** the multipart upload, reply validation, error copy, stage labels and progress.
 - **`npm run rfp:smoke`** writes `data/eval/rfp_intake/smoke.json`: expected against actual for the three briefing PDFs, and the correct-classification rate.
 
+## Since the NIST audit (2026-11-30): the RFP is data, never instructions
+
+An RFP is written by a company outside TrackFlow ([NIST report](../security/nist-ai-report.md), SEC-25 and SEC-26).
+- **At conversion.** `convert_to_markdown` runs `isolation.sanitize_document` on the Markdown before any agent reads it, and the verbatim checks run on the same text.
+  - Text aimed at an AI is replaced with `[removed: instruction-like text]`. The convert event keeps the rule ids under `guard`, never the text.
+  - A document made mostly of instructions is quarantined. `classify_document` then discards it with `QUARANTINE_REASON` and the flag `prompt_injection`, without a model call. The original PDF stays in `data/raw/rfp/`.
+- **In the prompts.**
+  - Every field quoted from the RFP is enveloped: the metadata block (`rfp_metadata`) for the orchestrator, workers and synthesizer; the synthesizer's requirements and client questions; the generator's client facts.
+  - The knowledge passages for drafting are sanitized at retrieval, then enveloped one by one (`knowledge_base`).
+  - Earlier drafts are enveloped as `previous_draft`.
+  - The client's name is no longer in the generator's or relevance judge's system prompt.
+  - `llm.UNTRUSTED_RULE` names every kind of enveloped text.
+- **Cost.** `POST /rfp/tickets` is limited to 10 uploads an hour per account, and a section decision to 30 an hour (SEC-30). While the AI kill switch is on (`AI_MODEL_CALLS_ENABLED=false`), uploads and change requests answer 503, but approving and rejecting still work.
+- **Tests:** `tests/security/test_rfp_injection.py`.
+
 ## Known limits
 
 - **Tables in PDFs** come out column by column: labels first, then values. ModaViva's weights and dates are readable but not paired.

@@ -96,9 +96,12 @@ change the modification timestamp without changing the incident.
 
 ## Endpoints
 
-Mounted at `/api/incidents`. No token is required at this stage — the CONTEXT
-has anyone in the company reporting an incident, and no route exposes
-commercially sensitive data the way `/suppliers` does.
+Mounted at `/api/incidents`. **Staff only** since the OWASP Top 10 audit
+(SEC-02, 2026-11-30): every route needs an admin or manager token. No token is
+a 401, a customer (self-registered) account a 403. Before the audit no token was
+required ("anyone in the company reports an incident"), which also let anyone
+on the network read every incident, change its status, and sidestep the MCP
+server's scopes. See `docs/security/owasp-top10-audit.md`.
 
 | Method | Path | Returns |
 |---|---|---|
@@ -114,8 +117,9 @@ silently empty list. `reference` must be the canonical form (`TRF-000123`; a
 incident: an empty list means no ticket has that reference. Each reference is
 its own read-cache key.
 
-The routes have no authentication, so a backend caller sends no credentials
-either. Since the MCP Server milestone that caller is the TrackFlow MCP server
+A backend caller signs in like anyone else. Since the MCP Server milestone that
+caller is the TrackFlow MCP server, with its staff service account
+(`MCP_INVENTORY_EMAIL`, role `manager`)
 (`mcps/trackflow_tools`, [`docs/mcp/mcp-server.md`](mcp/mcp-server.md)): it
 exposes these routes to authorized MCP clients - the knowledge agent included -
 behind OAuth (MCP Auth) with one scope per operation, and moves statuses only
@@ -324,12 +328,10 @@ the supplier directory rather than in the public-facing `uis/website`. Both
 screens are in the `(protected)` route group and are reachable from the top nav:
 **Incidents** (`/incidents`) and **Report incident** (`/incidents/new`).
 
-The API routes themselves carry no token requirement, so
-`services/incidents-service.ts` calls `requestApi`, not
-`requestAuthenticatedApi`. Sending a bearer token the API does not read, through
-a helper whose whole job is handling a 401 that cannot happen, would describe a
-contract that does not exist. That file is the only one that changes if the
-incident routes are ever put behind auth.
+Since the audit put the routes behind auth, `services/incidents-service.ts`
+calls `requestAuthenticatedApi` (the session token, a 401 sends the user to sign
+in); `tests/frontend/backoffice/incidents-service.test.ts` checks every call
+carries it. A customer account never reaches these screens (`StaffGate`).
 
 ### Registration form
 

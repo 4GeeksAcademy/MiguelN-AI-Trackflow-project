@@ -19,6 +19,8 @@ x-backend-environment: &backend-environment
   # Knowledge-base vector store (Milestone 7, RAG). Same COMPOSE_ alias pattern:
   # the host .env points QDRANT_URL at localhost, Compose at the `qdrant` service.
   QDRANT_URL: ${COMPOSE_QDRANT_URL:-http://qdrant:6333}
+  # The same key the `qdrant` service below requires (NIST audit, SEC-28).
+  QDRANT_API_KEY: ${QDRANT_API_KEY:-}
   # The 4Geeks embeddings and generation models (OpenAI-compatible API). Empty
   # values count as unset: the API still starts, and /knowledge/query answers 503.
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
@@ -34,9 +36,12 @@ services:
     build:
       context: ./uis
       dockerfile: Dockerfile
+    # Published on 127.0.0.1 only: on a server the reverse proxy
+    # (deploy/caddy/Caddyfile) is the public entry point, and Docker publishes
+    # ports outside the host firewall (ufw), so a 0.0.0.0 port would be public.
     ports:
-      - "3000:3000"
-      - "3001:3001"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
     environment:
       NEXT_PUBLIC_RECORDS_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL in the root .env}
       NEXT_PUBLIC_AUTH_API_URL: /backend
@@ -57,8 +62,9 @@ services:
     build:
       context: .
       dockerfile: services/Dockerfile
+    # Loopback only, like the UI: the reverse proxy is the public entry point.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       <<: *backend-environment
       # The TinyDB file lives outside /app/data, which now holds the pipeline
@@ -73,6 +79,9 @@ services:
       # The streamed chat (Real-Time Systems Part 2): sessions and messages, so a
       # client reconnecting after a restart gets its conversation back.
       AGENT_CHAT_PATH: /app/var/agent_chat.sqlite
+      # RFP uploads go to the writable volume too: the image runs as the
+      # unprivileged `app` user, which does not own the bind-mounted repository.
+      RFP_UPLOAD_DIR: /app/var/rfp
       # The agent reads tickets and stock only through the MCP server, as an
       # OAuth client with the read scopes.
       AGENT_MCP_URL: ${COMPOSE_AGENT_MCP_URL:-http://mcp:8100/mcp}
@@ -213,10 +222,16 @@ services:
   # `trackflow_knowledge` that data/process setup() builds from
   # docs/company-knowledge-base/. The image is pinned to the qdrant-client
   # version in uv.lock (1.20); the client warns when they drift apart.
-  # Published on 127.0.0.1 only: no API key is set on this instance. The image
-  # ships no curl/wget, hence the bash /dev/tcp probe.
+  # Published on 127.0.0.1 only. With QDRANT_API_KEY set in the root .env every
+  # request needs it (NIST audit, SEC-28: anything that can write to the
+  # collection can plant text the models read); left empty, the instance stays
+  # open as before - checked on this image on 2026-11-30 (empty: 200 without a
+  # key; set: 401 without it or with a wrong one). The image ships no curl/wget,
+  # hence the bash /dev/tcp probe, which needs no key.
   qdrant:
     image: qdrant/qdrant:v1.20.0
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-}
     ports:
       - "127.0.0.1:6333:6333" # REST API and web dashboard (/dashboard)
       - "127.0.0.1:6334:6334" # gRPC

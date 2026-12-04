@@ -7,6 +7,7 @@ from trackflow_shared.incidents_csv import derive_title, validate_csv_row
 
 from scripts import seed_incidents
 from services.incidents import service
+from tests.auth_support import as_staff
 
 HEADER = [
     "incident_id",
@@ -255,6 +256,7 @@ def test_a_row_without_an_incident_id_falls_back_to_title_and_date(db_path, writ
 
 def test_an_incident_created_through_the_api_is_never_treated_as_seeded(db_path, write_csv, client):
     """A manual incident has no source id, so it must not collide with a row."""
+    as_staff(client)
     client.post(
         "/api/incidents",
         json={

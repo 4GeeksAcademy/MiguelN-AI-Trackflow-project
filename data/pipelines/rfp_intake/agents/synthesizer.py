@@ -91,19 +91,20 @@ def build_user_message(
     analyses = "\n\n".join(describe_section(section) for section in _ordered(sections))
     unassigned = plan.get("unassigned_requirements") or []
     extra = (
-        "\n\nREQUIREMENTS NO DEPARTMENT COVERS\n" + "\n".join(f"- {item}" for item in unassigned)
+        "\n\nREQUIREMENTS NO DEPARTMENT COVERS\n"
+        + llm.envelope("rfp_requirements", "\n".join(f"- {item}" for item in unassigned))
         if unassigned
         else ""
     )
     asked = metadata.get("client_questions") or []
     already = (
         "\n\nALREADY ASKED (questions for the client TrackFlow already has)\n"
-        + "\n".join(f"- {question}" for question in asked)
+        + llm.envelope("client_questions", "\n".join(f"- {question}" for question in asked))
         if asked
         else ""
     )
     return (
-        f"METADATA\n{describe_metadata(metadata)}\n\n"
+        f"METADATA\n{llm.envelope('rfp_metadata', describe_metadata(metadata))}\n\n"
         f"DEPARTMENT ANALYSES\n{llm.envelope('department_analyses', analyses)}{extra}{already}"
     )
 

@@ -27,7 +27,7 @@ from services.agent.memory import classifier as agent_memory_classifier
 from services.agent.memory import store as agent_memory_store
 from services.agent.tools import mcp_client as agent_mcp_client
 from services.agent.tools import oauth as agent_oauth
-from services.core import config, supabase_client
+from services.core import config, rate_limit, supabase_client
 from services.core import db as core_db
 from services.incidents.read_cache import clear_read_cache
 from services.inventory import database as inventory_database
@@ -59,6 +59,9 @@ TEST_SETTINGS = {
     "SUPABASE_SECRET_KEY": "sb_secret_test_only",
     # A closed port, like DATABASE_URL: the tests use Celery's memory transport.
     "REDIS_URL": "redis://127.0.0.1:1/0",
+    # Off for the suite, which signs in many accounts from one test client;
+    # tests/security/test_rate_limit.py turns it on and tests it (SEC-05).
+    "RATE_LIMIT_ENABLED": "false",
 }
 
 
@@ -96,8 +99,10 @@ def pinned_settings(monkeypatch):
     for name, value in TEST_SETTINGS.items():
         monkeypatch.setenv(name, value)
     config.get_settings.cache_clear()
+    rate_limit.get_limiter().reset()
     yield
     config.get_settings.cache_clear()
+    rate_limit.get_limiter().reset()
 
 
 @pytest.fixture(autouse=True)

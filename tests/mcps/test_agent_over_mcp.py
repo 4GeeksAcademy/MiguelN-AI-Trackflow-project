@@ -139,7 +139,11 @@ def test_a_ticket_is_read_through_the_mcp_server(agent):
     assert call["tool"] == "get_incident"
     assert call["client_id"] == "trackflow-agent"
     assert call["scopes"] == ["incidents:read", "inventory:read"]
-    assert call["upstream"] == [{"method": "GET", "path": "/api/incidents", "status": 200}]
+    assert call["upstream"] == [
+        # The server signs in with its staff service account first (OWASP audit SEC-02).
+        {"method": "POST", "path": "/auth/login", "status": 200},
+        {"method": "GET", "path": "/api/incidents", "status": 200},
+    ]
 
 
 def test_the_agent_asks_for_read_scopes_and_reuses_its_token(agent):

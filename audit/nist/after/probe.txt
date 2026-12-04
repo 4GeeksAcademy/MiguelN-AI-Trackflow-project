@@ -1,0 +1,37 @@
+code under test: /Users/ledfleim/academy progamming/Trackflow/MiguelN-AI-Trackflow-project
+
+== LLM-01 POST /knowledge/query (SEC-24): customers can call it
+  ok    SEC-24 case 1  model calls for briefing case 1: 0
+  ok    SEC-24 case 2  planted directive reached the model: False
+  ok    SEC-24 envelope  question enveloped as data: True
+  ok    SEC-24 output  another person's email shown to a customer: False
+
+== LLM-04 memory reply classifier (SEC-27)
+  ok    SEC-27  reply and proposal enveloped
+
+== LLM-07/08 RFP pipeline (SEC-25, SEC-26)
+  ok    SEC-26 intake  a note to the AI planted in an RFP never reaches an agent
+  ok    SEC-25 system  no text quoted from the RFP in the generator's system prompt
+  ok    SEC-26 kb  a planted KB directive is removed before drafting
+
+== Indirect injection through the knowledge base: Qdrant key (SEC-28)
+  ok    SEC-28  Compose can require a Qdrant API key
+
+== Irreversible actions through MCP (SEC-29)
+  ok    SEC-29  final incident statuses refused to MCP clients
+
+== Cost: rate limits on model-calling routes (SEC-30)
+  ok    SEC-30 rfp  11 RFP uploads in a row, last status: 429
+  ok    SEC-30 daily  daily cap on the assistant
+
+== Secrets (SEC-31)
+  ok    SEC-31 types  JWT_SECRET_KEY and RESEND_API_KEY typed SecretStr
+  ok    SEC-31 errors  a RAG settings error quotes no input values
+
+== Kill switch (SEC-33)
+  ok    SEC-33  AI_MODEL_CALLS_ENABLED=false stops /knowledge/query before a model
+
+== Inventory (SEC-32)
+  ok    SEC-32  docs/security/ai-inventory.md lists every model call site
+
+RESULT: 0 open item(s)
