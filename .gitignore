@@ -29,3 +29,6 @@ logs/
 # Test coverage reports (pytest-cov, Jest)
 .coverage
 **/coverage/
+
+# The incident analyser's optional metrics export (python analyze.py ... -> y).
+data/raw/*_results.csv
