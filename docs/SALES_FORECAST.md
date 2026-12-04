@@ -213,3 +213,9 @@ Exit codes: `0` success, `2` dataset contract error, `3` a fold-chronology or fo
 - **Remaining limits, not over-fitting:**
   - the error's sign follows the alternating growth year;
   - the Nov-Dec peak is flattened: 5 of 6 peak validation months are under-forecast.
+
+## In the backoffice (2026-12-04)
+
+`GET /forecasting/sales` (staff only, `services/forecasting/`) reads the committed results in `data/eval/sales_forecast/` (`metrics.json`, `forecast_test_years.csv`, and `evaluation.json` when present) and returns the test-year metrics of the model and of the seasonal naive baseline, the 24 monthly forecasts with their 80% band and the actual revenue, the six strongest features and the fit diagnosis. Nothing is trained or predicted per request; 503 when the files are missing. `SALES_FORECAST_DIR` points it elsewhere (tests).
+
+The backoffice page **Commercial → Sales forecast** (`/forecast`) shows them: forecast against actual as a line chart with the band (crosshair tooltip, arrow keys, a table view), the accuracy table against the baseline, a bar table of feature gain and the diagnosis. The chart colours `--chart-forecast` / `--chart-actual` were checked with the data-viz validator in both themes (see the comment in `uis/backoffice/app/globals.css`).

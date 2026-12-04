@@ -1,7 +1,10 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
+import Link from "next/link";
+import { useSession } from "@/components/auth/AuthProvider";
 import { StateMessage } from "@/components/common/StateMessage";
+import { isStaff } from "@/lib/access";
 import {
   type ChatMessage,
   ChatConnection,
@@ -127,6 +130,8 @@ type SupportChatProps = {
 };
 
 function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportChatProps) {
+  const { user } = useSession();
+  const staff = isStaff(user?.role);
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const [connection, setConnection] = useState<Connection>({ status: "connecting" });
   const [draft, setDraft] = useState("");
@@ -226,7 +231,7 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
         ) : state.messages.length === 0 ? (
           <li className="text-sm text-slate-500">No messages yet. Ask something below.</li>
         ) : (
-          state.messages.map((message) => <MessageBubble key={message.message_id} message={message} />)
+          state.messages.map((message) => <MessageBubble key={message.message_id} message={message} showTrace={staff} />)
         )}
         {awaitingFirstWord ? (
           <li className="flex justify-start">
@@ -338,7 +343,12 @@ function describeConnection({ status, retryInMs }: Connection): { label: string;
   }
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+/**
+ * One message. For staff, a finished answer links to its run trace in Agent insights: which
+ * sources the agent consulted, each routing decision and each guardrail (GET /agent/runs/{id}).
+ * Customers never see the link; the API refuses them the trace anyway.
+ */
+function MessageBubble({ message, showTrace = false }: { message: ChatMessage; showTrace?: boolean }) {
   if (message.role === "user") {
     return (
       <li className="flex justify-end">
@@ -380,6 +390,14 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           </p>
         ) : null}
         {failed ? <p className="mt-2 font-semibold text-red-700">{message.failure ?? "No answer this time."}</p> : null}
+        {showTrace && message.run_id && !streaming ? (
+          <Link
+            href={`/agent-insights/runs/${encodeURIComponent(message.run_id)}`}
+            className="mt-2 inline-block text-xs font-semibold text-[color:var(--brand-primary)] hover:underline"
+          >
+            View trace
+          </Link>
+        ) : null}
       </div>
     </li>
   );

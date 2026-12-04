@@ -73,6 +73,8 @@ export type Incident = {
   branch: IncidentBranch;
   created_at: string;
   updated_at: string;
+  /** The helpdesk id a seeded incident came from ("TRF-000482"); null when created here. */
+  reference: string | null;
 };
 
 export type IncidentCreated = Pick<Incident, "id" | "title" | "status" | "branch">;

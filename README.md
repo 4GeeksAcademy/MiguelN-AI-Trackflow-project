@@ -49,6 +49,33 @@ ai-engineering-project-template/
 4. **Read** `AGENTS.md` so you know which skills are available when working with AI.
 5. **Build** your milestone deliverables inside `apps/`, reusing `packages/shared-types` and `pipelines/data` as needed.
 
+## Navigating the backoffice
+
+Every module is reachable by clicking from the backoffice home (`uis/backoffice`, <http://localhost:3001>). The home screen is a dashboard with one card per section, and the header holds the same sections as menus. Both are built from one catalogue, `uis/backoffice/lib/navigation.ts`; `tests/frontend/backoffice/navigation.test.ts` fails when a page has no way in or a menu entry points nowhere.
+
+Nothing is listed before signing in. Staff (admin, manager) see the sections below; **Admin** needs the admin role; a customer account (self-registered) sees only the Support assistant and its own account, and lands on the assistant after signing in. The public site (`uis/website`) links to the backoffice sign-in as "Staff backoffice".
+
+| Section | Page | Route | What it is |
+|---|---|---|---|
+| Operations | Products | `/backoffice/inventory/products` | Stock per SKU and warehouse; "New product" form |
+| | Orders | `/backoffice/inventory/orders` | Every inbound and outbound movement |
+| | Inbound / Outbound order | `/backoffice/inventory/orders/inbound`, `/outbound` | Receive or ship stock |
+| | Suppliers | `/suppliers` → `/suppliers/[id]` | Carriers and providers, rates and status |
+| | Alerts | `/operations` | Operational inactivity alerts (live) |
+| Incidents & support | Incidents | `/incidents` → `/incidents/[id]` | All incidents, summary panel, detail and status |
+| | Report incident | `/incidents/new` | Register an incident from any branch |
+| | Analyze helpdesk CSV | `/incidents/analysis` | The Incident Report Processor (same as `python analyze.py`) |
+| | Support assistant | `/knowledge` | Live chat with the first-line CX agent; staff get "View trace" |
+| Commercial | RFP intake | `/rfp` → `/rfp/[id]` | RFP tickets, department briefs, drafts, approvals, final document |
+| | Sales forecast | `/forecast` | The revenue model's test-year results, band and fit diagnosis |
+| Insights | Weekly report | `/reporting` | Weekly warehouse and client KPIs; "Recalculate now" |
+| | Telemetry report | `/telemetry-report` | Usage and API performance for a period (async task) |
+| | Agent insights | `/agent-insights` → `/agent-insights/runs/[id]` | Guardrail triggers, team memories, run traces |
+| Admin | Users & roles | `/admin/users` | Roles and access of every account (admin only) |
+| Account menu | Profile, Change password, Log out | `/account/profile`, `/account/change-password` | Every signed-in account |
+
+The incident analyser also runs from the command line: `uv run python analyze.py data/raw/incidents-trackflow.csv`.
+
 ## TrackFlow development stack
 
 For the Dockerized Next.js and FastAPI development environment, see [Docker Development](./docs/DOCKER-DEV.md). It covers the one-time local `.env` setup, Compose startup, service URLs, and the external candidate-records API dependency.

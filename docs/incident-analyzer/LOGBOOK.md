@@ -1,3 +1,5 @@
+> **Note (2026-12-04, merge into `main`).** This is the branch's original logbook, kept as history. The figures below (97 valid / 3 invalid) came from the branch's own rules; the brief requires 95 / 5. The merged analyser applies the brief's rules from `trackflow_shared.incidents_csv` and reports 95 / 5. See `docs/INCIDENTS.md`, "Incident detail and the helpdesk analyser".
+
 # Project Logbook - September 2, 2026
 
 ## Today's Objective

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
 import { InventoryPageShell, inventoryButtonClass } from "@/components/inventory/InventoryPageShell";
+import { NewProductForm } from "@/components/inventory/NewProductForm";
 import { describeInventoryError, getProducts, INVENTORY_PATH, stockLevel } from "@/lib/inventory";
 import type { Product } from "@/types/inventory";
 
@@ -40,7 +41,12 @@ export function ProductsPage() {
         <p className="text-sm text-slate-600" role="status">
           {products ? `${products.length} ${products.length === 1 ? "product" : "products"}` : error ? "Products unavailable" : "Loading products..."}
         </p>
-        <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/orders`}>Orders history</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/orders`}>Orders history</Link>
+        </div>
+      </div>
+      <div className="mb-5">
+        <NewProductForm onCreated={(product) => setProducts((current) => [product, ...(current ?? [])])} />
       </div>
       {error ? <div role="alert"><StateMessage tone="error">{error}<div className="mt-3"><button className={inventoryButtonClass} onClick={retry}>Try again</button></div></StateMessage></div> : null}
       {products?.length === 0 ? <StateMessage tone="info">No products on record.</StateMessage> : null}

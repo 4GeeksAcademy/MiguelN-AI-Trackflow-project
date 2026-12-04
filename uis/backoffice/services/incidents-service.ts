@@ -57,6 +57,12 @@ export async function fetchIncidents(filters?: Partial<IncidentFilters>): Promis
   return incidents;
 }
 
+export async function fetchIncidentById(id: string): Promise<Incident> {
+  const response = await requestAuthenticatedApi(`/api/incidents/${encodeURIComponent(id)}`);
+
+  return normalizeIncident(await parseResponseJson(response));
+}
+
 export async function fetchIncidentSummary(): Promise<IncidentSummary> {
   const response = await requestAuthenticatedApi("/api/incidents/summary");
 

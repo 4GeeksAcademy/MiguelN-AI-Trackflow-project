@@ -175,6 +175,7 @@ The worker writes one line per attempt and outcome on the `tasks.<task name>` lo
 - **A full Redis refuses new tasks.** The enqueue answers 503, and results expire after 24 h. The report window is still uncapped, so a very long period is a large result and a large pandas load.
 - **Nothing is deduplicated.** Every POST computes again, because the former 60-second process cache was removed. Identical requests arriving together both run.
 - **No endpoint lists dead letters yet.** Read them with SQL, or with `services.tasks.dead_letters.list_dead_letters`.
+- **The default prefork pool fails natively on macOS with Python 3.14.** There `billiard` starts pool processes with `spawn`, and every task then fails inside Celery (`ValueError: not enough values to unpack (expected 3, got 0)` in `fast_trace_task`) before reaching TrackFlow code. Found on 2026-12-04. The Compose worker (Linux, `fork`) is not affected. On the Mac, run `uv run celery -A services.tasks.celery_app:celery_app worker --loglevel=INFO --pool=threads --concurrency=2 -E`; the threads pool does not enforce the 300 s soft time limit.
 
 ## Code
 
@@ -194,3 +195,7 @@ The worker writes one line per attempt and outcome on the `tasks.<task name>` lo
 | `tests/tasks/` | Configuration, dead letter table, task retries and dead letters, enqueue, status endpoint, logs (Celery's in-memory transport; no Redis) |
 | `tests/test_telemetry_report_api.py` | The 202 contract and the whole POST → task → GET path |
 | `tests/test_task_dead_letters_postgres.py` | Opt-in, with `INVENTORY_TEST_DATABASE_URL`: DDL parity, JSONB, RLS, `ON CONFLICT` |
+
+## In the backoffice (2026-12-04)
+
+**Insights → Telemetry report** (`/telemetry-report`) is the client this document describes: it posts `POST /telemetry/report?start_date=&end_date=` for the chosen days (the last day inclusive, sent as the next day because `end_date` is exclusive), then polls `GET /tasks/{task_id}` every 2 s for up to two minutes, and renders the report: events per day, the most frequent event types, API routes by their worst daily p95 and the errors by class. A 503 tells the reader to start Redis and the worker (`npm run worker`).

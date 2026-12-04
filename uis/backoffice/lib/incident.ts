@@ -259,6 +259,7 @@ export function normalizeIncident(payload: unknown): Incident {
     branch,
     created_at: text(record.created_at, ""),
     updated_at: text(record.updated_at, ""),
+    reference: typeof record.reference === "string" && record.reference.trim() ? record.reference : null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { CUSTOMER_HOME, canOpen, isStaff, visibleLinks } from "@/lib/access";
+import { ADMIN_PATHS, CUSTOMER_HOME, canOpen, isAdmin, isStaff, visibleLinks } from "@/lib/access";
 
 // OWASP Top 10 audit, SEC-07: the backoffice shows a customer account only its own account
 // and the support assistant. The API refuses the rest on its own (SEC-01, SEC-02).
@@ -75,7 +75,27 @@ describe("visibleLinks", () => {
     expect(visibleLinks(LINKS, "manager")).toHaveLength(LINKS.length);
   });
 
-  it("shows every link on the sign-in screens, where no role is known", () => {
-    expect(visibleLinks(LINKS, undefined)).toHaveLength(LINKS.length);
+  it("shows no link before signing in (decided with the developer, 2026-12-04)", () => {
+    expect(visibleLinks(LINKS, undefined)).toEqual([]);
+    expect(visibleLinks(LINKS, null)).toEqual([]);
+  });
+});
+
+describe("admin-only pages", () => {
+  it("are under /admin", () => {
+    expect(ADMIN_PATHS).toEqual(["/admin"]);
+  });
+
+  it("open for an admin only", () => {
+    expect(isAdmin("admin")).toBe(true);
+    expect(isAdmin("manager")).toBe(false);
+    expect(canOpen("admin", "/admin/users")).toBe(true);
+    expect(canOpen("manager", "/admin/users")).toBe(false);
+    expect(canOpen("user", "/admin/users")).toBe(false);
+    expect(canOpen(undefined, "/admin/users")).toBe(false);
+  });
+
+  it("do not catch a look-alike path", () => {
+    expect(canOpen("manager", "/administration")).toBe(true);
   });
 });

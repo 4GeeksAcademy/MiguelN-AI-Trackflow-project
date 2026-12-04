@@ -34,6 +34,15 @@
   --status-warning: #fab219;
   --status-good: #0ca30c;
   --status-muted: #898781;
+
+  /*
+   * Sales forecast chart: two series, the forecast (with its 80% band) and the actual
+   * revenue. Checked with the data-viz validator as an adjacent categorical pair: light
+   * on #ffffff all checks pass (CVD ΔE 31.3 protan, normal-vision ΔE 39.3, both >= 3:1);
+   * dark on #111b2e all pass (CVD ΔE 26.7, normal-vision ΔE 30.1, L inside 0.48-0.70).
+   */
+  --chart-forecast: #2563eb;
+  --chart-actual: #e8590c;
 }
 
 @theme inline {
@@ -83,6 +92,8 @@ body {
     --surface: #111b2e;
     --brand-primary: #6ea0f7;
     --brand-secondary: #9dbcf3;
+    --chart-forecast: #5b8ff0;
+    --chart-actual: #e2742f;
     --border-soft: rgba(130, 162, 229, 0.26);
     --on-brand: #0b1220;
 

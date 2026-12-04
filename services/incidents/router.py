@@ -10,12 +10,15 @@ Failures leave this module as exceptions - `IncidentNotFound` from here,
 decides what they become on the wire.
 """
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from pydantic import TypeAdapter
+from trackflow_shared.incidents_analysis import IncidentAnalysis
 
 from services.auth.dependencies import require_staff
 from services.core.errors import IncidentNotFound
-from services.incidents import service
+from services.incidents import analysis, service
 from services.incidents.models import (
     IncidentBranch,
     IncidentCategory,
@@ -115,6 +118,67 @@ def get_summary() -> Response:
     payload = service.summarize().model_dump_json().encode("utf-8")
     incident_read_cache.set(cache_key, payload, expected_generation=cache_generation)
     return Response(content=payload, media_type="application/json")
+
+
+ANALYSIS_CHUNK_BYTES = 64 * 1024
+
+
+def _read_analysis_upload(file: UploadFile) -> tuple[str, bytes]:
+    """The upload's display name and bytes, refused by size and type before decoding."""
+    filename = analysis.display_name(file.filename)
+    try:
+        analysis.check_declared_csv(filename, file.content_type)
+        data = bytearray()
+        while chunk := file.file.read(ANALYSIS_CHUNK_BYTES):
+            data += chunk
+            if len(data) > analysis.MAX_ANALYSIS_UPLOAD_BYTES:
+                limit_mb = analysis.MAX_ANALYSIS_UPLOAD_BYTES // (1024 * 1024)
+                raise analysis.AnalysisRefused(413, f"The file is larger than {limit_mb} MB.")
+    except analysis.AnalysisRefused as refused:
+        raise HTTPException(
+            refused.status_code, {"field": "file", "message": refused.message}
+        ) from None
+    return filename, bytes(data)
+
+
+def _analyse(data: bytes) -> IncidentAnalysis:
+    try:
+        return analysis.analyze_upload(data)
+    except analysis.AnalysisRefused as refused:
+        raise HTTPException(
+            refused.status_code, {"field": "file", "message": refused.message}
+        ) from None
+
+
+# Declared before `/{incident_id}` like `/summary`, so the literal path is never read
+# as an incident id.
+@router.post("/analysis", response_model=analysis.IncidentAnalysisResponse)
+def analyze_export(
+    file: Annotated[UploadFile, File(description="The helpdesk export, as CSV")],
+) -> analysis.IncidentAnalysisResponse:
+    """Validate and summarise a helpdesk export, like `python analyze.py` does.
+
+    Nothing is stored. 415 for a file that is not CSV, 413 over 5 MB, 422 for an empty,
+    non-UTF-8 or column-less file. No customer email is returned.
+    """
+    filename, data = _read_analysis_upload(file)
+    return analysis.to_response(_analyse(data), filename)
+
+
+@router.post("/analysis/export", response_class=Response)
+def export_analysis(
+    file: Annotated[UploadFile, File(description="The helpdesk export, as CSV")],
+) -> Response:
+    """The same analysis as one CSV row per metric (`metric,dimension,value`)."""
+    filename, data = _read_analysis_upload(file)
+    body = analysis.export_csv(_analyse(data))
+    return Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{analysis.export_filename(filename)}"'
+        },
+    )
 
 
 @router.get("/{incident_id}", response_model=IncidentResponse)

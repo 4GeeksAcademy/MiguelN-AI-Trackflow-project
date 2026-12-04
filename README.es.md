@@ -49,6 +49,23 @@ ai-engineering-project-template/
 4. **Lee** `AGENTS.md` para saber qué skills tienes disponibles al trabajar con IA.
 5. **Construye** los entregables de cada hito dentro de `apps/`, reutilizando `packages/shared-types` y `pipelines/data` cuando convenga.
 
+## Navegar por el backoffice
+
+Cada módulo se alcanza con clics desde el inicio del backoffice (`uis/backoffice`, <http://localhost:3001>). El inicio es un panel con una tarjeta por sección, y la cabecera tiene las mismas secciones como menús. Ambos salen de un único catálogo, `uis/backoffice/lib/navigation.ts`; `tests/frontend/backoffice/navigation.test.ts` falla si una página no tiene forma de llegar o un enlace del menú no lleva a ninguna parte.
+
+No se lista nada antes de iniciar sesión. El personal (admin, manager) ve las secciones de abajo; **Admin** requiere el rol admin; una cuenta de cliente (autorregistrada) solo ve el Asistente de soporte y su propia cuenta, y entra directamente al asistente. El sitio público (`uis/website`) enlaza al inicio de sesión del backoffice como "Staff backoffice".
+
+| Sección | Página | Ruta |
+|---|---|---|
+| Operations | Products, Orders, Inbound / Outbound order, Suppliers, Alerts | `/backoffice/inventory/...`, `/suppliers`, `/operations` |
+| Incidents & support | Incidents (+ detalle), Report incident, Analyze helpdesk CSV, Support assistant | `/incidents`, `/incidents/[id]`, `/incidents/new`, `/incidents/analysis`, `/knowledge` |
+| Commercial | RFP intake (+ detalle), Sales forecast | `/rfp`, `/rfp/[id]`, `/forecast` |
+| Insights | Weekly report, Telemetry report, Agent insights (+ traza de una ejecución) | `/reporting`, `/telemetry-report`, `/agent-insights`, `/agent-insights/runs/[id]` |
+| Admin | Users & roles (solo admin) | `/admin/users` |
+| Menú de cuenta | Profile, Change password, Log out | `/account/profile`, `/account/change-password` |
+
+El analizador de incidencias también se ejecuta por consola: `uv run python analyze.py data/raw/incidents-trackflow.csv`.
+
 ## Worker en segundo plano (Celery)
 
 Las operaciones pesadas no se ejecutan dentro de la API. El endpoint las encola en Redis y responde `202 Accepted` con un `task_id`. Un worker de Celery, que es un proceso aparte, las ejecuta, y el cliente consulta `GET /tasks/{task_id}`. Hoy esto cubre el informe técnico (`POST /telemetry/report`). El diseño, los reintentos, la Dead Letter Queue y los logs están en [Async Tasks](./docs/ASYNC_TASKS.md).

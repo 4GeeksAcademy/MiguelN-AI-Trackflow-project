@@ -1,23 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useEffect } from "react";
 import { useSession } from "@/components/auth/AuthProvider";
 import { StateMessage } from "@/components/common/StateMessage";
-import { CUSTOMER_HOME, canOpen } from "@/lib/access";
+import { CUSTOMER_HOME, canOpen, isStaff } from "@/lib/access";
+import { DASHBOARD_PATH } from "@/lib/navigation";
 
 /**
- * Inside the session guard: a customer account sees only the pages `lib/access.ts` allows
- * it (its account and the support assistant). On any other page it gets this notice
- * instead of the page, so no staff screen is painted and none of its requests is made.
+ * Inside the session guard: an account sees only the pages `lib/access.ts` allows it. A
+ * customer (self-registered, `user` role) keeps its account and the support assistant; the
+ * "Admin" pages need the admin role. On any other page the account gets a notice instead
+ * of the page, so no screen it may not use is painted and none of its requests is made.
+ *
+ * The dashboard is the one exception for a customer: it is where every sign-in lands, so
+ * instead of a refusal the customer is taken straight to the support assistant.
  */
 export function StaffGate({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
+  const sendCustomerHome = user != null && !isStaff(user.role) && pathname === DASHBOARD_PATH;
+
+  useEffect(() => {
+    if (sendCustomerHome) {
+      router.replace(CUSTOMER_HOME);
+    }
+  }, [router, sendCustomerHome]);
 
   if (!user || canOpen(user.role, pathname)) {
     return <>{children}</>;
+  }
+
+  if (sendCustomerHome) {
+    return (
+      <main className="mx-auto flex w-full max-w-xl flex-col px-6 py-24">
+        <StateMessage tone="info">Opening the support assistant…</StateMessage>
+      </main>
+    );
+  }
+
+  if (isStaff(user.role)) {
+    return (
+      <main className="mx-auto flex w-full max-w-xl flex-col px-6 py-24">
+        <StateMessage tone="info">
+          <p className="font-semibold">This area is for administrators.</p>
+          <p className="mt-1">Ask an administrator to change roles or account access.</p>
+          <div className="mt-4">
+            <Link
+              href={DASHBOARD_PATH}
+              className="text-sm font-semibold text-[color:var(--brand-primary)] hover:underline"
+            >
+              Back to the dashboard
+            </Link>
+          </div>
+        </StateMessage>
+      </main>
+    );
   }
 
   return (

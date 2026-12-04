@@ -1,6 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 
+/**
+ * The internal backoffice is a separate app (uis/backoffice, port 3001 locally). Staff reach
+ * it from here; it lists no destination until a staff member has signed in.
+ */
+const BACKOFFICE_URL = (process.env.NEXT_PUBLIC_BACKOFFICE_URL?.trim() || "http://localhost:3001").replace(/\/+$/, "");
+
 type TrackFlowNavProps = {
   subtitle?: string;
 };
@@ -52,6 +58,12 @@ export function TrackFlowNav({ subtitle = "Faster routes, smarter deliveries" }:
           >
             Sign in
           </Link>
+          <a
+            href={`${BACKOFFICE_URL}/login`}
+            className="text-sm font-semibold text-[color:var(--text-muted)] transition hover:text-[color:var(--flow-blue)]"
+          >
+            Staff backoffice
+          </a>
         </div>
       </nav>
     </header>

@@ -232,7 +232,7 @@ The API must be running too (`npm run api`): the server calls it. In Compose, th
    AGENT_OAUTH_CLIENT_SECRET=...
    AGENT_OAUTH_AUDIENCE=https://mcp.trackflow.dev/mcp
    ```
-6. Create the inventory service account once: `uv run seed-user --email mcp-inventory@trackflow.com --role user`.
+6. Create the inventory service account once: `uv run seed-user --email mcp-inventory@trackflow.com --role manager`. Since the OWASP audit (SEC-02) the incident routes are staff-only, so a `user` account makes every tool answer `upstream_auth_failed`.
 7. Optional, for a client that runs the full OAuth flow itself, such as the Playground's "connect" button: in **Settings → Advanced**, enable Dynamic Client Registration, and the resource-parameter compatibility profile so the `resource` parameter is accepted as the audience. Without it, use a token from `npm run mcp:token`.
 
 Auth0's free tier limits machine-to-machine tokens per month. The agent caches its token until a minute before it expires, so it asks for one roughly per day, not per question.

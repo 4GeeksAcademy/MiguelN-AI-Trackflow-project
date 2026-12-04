@@ -24,6 +24,7 @@ import type {
 export const REPORTING_PATH = "/reporting";
 const WEEKLY_PERFORMANCE_API = "/reporting/weekly-warehouse-client-performance";
 const PIPELINE_STATUS_API = "/reporting/pipeline-runs/latest";
+const PIPELINE_RUNS_API = "/reporting/pipeline-runs";
 
 export const REPORT_TITLE = "Weekly Warehouse & Client Performance";
 
@@ -160,6 +161,57 @@ export async function getPipelineStatus(): Promise<PipelineRunStatus | null> {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+/** What `POST /reporting/pipeline-runs` answers once a run is scheduled. */
+export type PipelineRunAccepted = {
+  flow_run_id: string;
+  pipeline_name: string;
+  week_start: string | null;
+  status: "scheduled";
+};
+
+function isPipelineRunAccepted(value: unknown): value is PipelineRunAccepted {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.flow_run_id === "string" &&
+    typeof record.pipeline_name === "string" &&
+    (record.week_start === null || typeof record.week_start === "string") &&
+    record.status === "scheduled"
+  );
+}
+
+/**
+ * Asks the scheduler (Prefect) for a run now. Without `weekStart`, the pipeline's own
+ * lookback of recently closed weeks. The run happens in the background; poll
+ * `getPipelineStatus` to see it finish.
+ */
+export async function triggerPipelineRun(weekStart?: string): Promise<PipelineRunAccepted> {
+  const response = await requestAuthenticatedApi(PIPELINE_RUNS_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(weekStart ? { week_start: weekStart } : {}),
+    cache: "no-store",
+  });
+  const value = await parseResponseJson(response);
+  if (!isPipelineRunAccepted(value)) {
+    throw new ReportingResponseError(
+      "The reporting service scheduled something this page cannot read. Refresh to see the latest run.",
+    );
+  }
+  return value;
+}
+
+/** The trigger's refusals, in leadership's words. */
+export function describePipelineTriggerError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 409) return "A recalculation is already running. The figures will update when it finishes.";
+    if (error.status === 503)
+      return "The pipeline scheduler is not running, so no recalculation can start. Ask TrackFlow Tech to start Prefect.";
+    if (error.status === 403) return "Only TrackFlow staff can start a recalculation.";
+  }
+  return describeReportingError(error);
 }
 
 export function describeReportingError(error: unknown): string {
