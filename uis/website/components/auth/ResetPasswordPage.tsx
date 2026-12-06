@@ -100,7 +100,7 @@ export default function ResetPasswordPage() {
       footer={
         <>
           Know your password?{" "}
-          <Link href={LOGIN_PATH} className="font-semibold text-[color:var(--flow-blue)] hover:underline">
+          <Link href={LOGIN_PATH} className="text-link">
             Back to sign in
           </Link>
         </>
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
           <StateMessage tone="error">{blockingMessage}</StateMessage>
           <Link
             href={FORGOT_PASSWORD_PATH}
-            className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)]"
+            className="btn-primary min-h-11"
           >
             Request a new link
           </Link>
@@ -147,7 +147,7 @@ export default function ResetPasswordPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-primary mt-2 min-h-11"
           >
             {isSubmitting ? "Saving..." : "Set new password"}
           </button>

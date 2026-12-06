@@ -21,6 +21,7 @@ from data.pipelines.rfp_intake import runner, store
 from data.pipelines.rfp_intake.approval import checkpoint
 from data.pipelines.rfp_intake.approval import runner as approval_runner
 from data.pipelines.rfp_intake.config import get_rfp_settings
+from services.core import ai_switch
 from services.core.config import ConfigurationError
 from services.inventory.database import get_engine
 
@@ -49,6 +50,10 @@ def initialize() -> None:
     except SQLAlchemyError as error:
         # Not worth refusing to start over: the list route sweeps again.
         logger.error("rfp stale-ticket sweep failed at startup: %s", type(error).__name__)
+    if not ai_switch.model_calls_enabled():
+        # The AI kill switch is on: pending revisions wait for it to be turned off.
+        logger.warning("rfp approval recovery skipped: AI_MODEL_CALLS_ENABLED is false")
+        return
     threading.Thread(
         target=approval_runner.recover, args=(engine,), name="rfp-approval-recover", daemon=True
     ).start()

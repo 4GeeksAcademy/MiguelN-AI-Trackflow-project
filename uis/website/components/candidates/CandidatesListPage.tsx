@@ -1,5 +1,7 @@
 "use client";
 
+import { FlapText } from "@/components/common/FlapText";
+import { Icon } from "@/components/common/Icon";
 import { StateMessage } from "@/components/common/StateMessage";
 import { RECORDS_ERROR_COPY, describeError } from "@/lib/friendly-error";
 import {
@@ -21,8 +23,8 @@ const CandidateCreateModal = dynamic(
   () => import("@/components/candidates/CandidateCreateModal").then((module) => module.CandidateCreateModal),
   {
     loading: () => (
-      <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/20">
-        <span className="rounded-lg bg-white px-4 py-3 text-sm">Loading candidate form...</span>
+      <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[rgb(12_28_63/0.35)]">
+        <span className="panel px-4 py-3 text-sm shadow-[var(--shadow-overlay)]">Loading candidate form...</span>
       </div>
     ),
   },
@@ -52,7 +54,7 @@ function CandidateFilter({ label, placeholder, options, value, onChange }: Candi
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-2 text-sm text-[color:var(--text-strong)] outline-none ring-[color:var(--flow-blue)] transition focus:ring-2"
+        className="field w-full"
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (
@@ -296,142 +298,153 @@ function CandidatesListContent() {
   }
 
   return (
-    <main className="px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        <section className="overflow-hidden rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 p-6 shadow-[0_24px_60px_-36px_rgba(37,99,235,0.45)] sm:p-8">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[color:var(--border-soft)] bg-[color:var(--flow-blue)]/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#1f56c8]">
-            TrackFlow Tech
+    <main>
+      {/* The page's board: its name, what it is for, and the pipeline's figures on tiles. */}
+      <section className="bg-[color:var(--board)] text-white">
+        <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-10 md:grid-cols-[minmax(0,1.6fr)_minmax(17rem,1fr)] md:items-end">
+          <div>
+            <h1 className="font-display text-[clamp(2.125rem,4.4vw,3.25rem)]">Candidate Pipeline Control Center</h1>
+            <p className="mt-3 max-w-3xl text-[0.9375rem] leading-relaxed sm:text-base">
+              Built with the same TrackFlow identity used across our operations platform. Recruit faster, keep decisions visible,
+              and move talent through each stage with confidence.
+            </p>
           </div>
-          <h1 className="font-brand-display text-3xl font-bold leading-tight text-[color:var(--text-strong)] sm:text-4xl">
-            Candidate Pipeline Control Center
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[color:var(--text-muted)] sm:text-base">
-            Built with the same TrackFlow identity used across our operations platform. Recruit faster, keep decisions visible,
-            and move talent through each stage with confidence.
-          </p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <article className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-4">
-              <p className="text-xs uppercase tracking-[0.14em] text-[color:var(--text-muted)]">Candidates</p>
-              <p className="mt-2 font-brand-display text-2xl font-bold text-[color:var(--flow-blue)]">{totalCandidates}</p>
-            </article>
-            <article className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-4">
-              <p className="text-xs uppercase tracking-[0.14em] text-[color:var(--text-muted)]">Page</p>
-              <p className="mt-2 font-brand-display text-2xl font-bold text-[color:var(--flow-blue)]">{currentPage}</p>
-            </article>
-            <article className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-4">
-              <p className="text-xs uppercase tracking-[0.14em] text-[color:var(--text-muted)]">Motto</p>
-              <p className="mt-2 text-sm font-semibold text-[#b55316]">Faster routes, smarter deliveries</p>
-            </article>
-          </div>
-        </section>
-
-        <div className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-[0_16px_38px_-28px_rgba(37,99,235,0.35)] sm:p-8">
-          <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h2 className="font-brand-display text-2xl font-semibold text-[color:var(--text-strong)]">Candidate Pipeline</h2>
-                <p className="mt-2 text-sm text-[color:var(--text-muted)]">{totalLabel}</p>
-                <p className="mt-1 text-sm text-[color:var(--text-muted)]">{pageLabel}</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateCandidateError(null);
-                  setCreateCandidateSuccess(null);
-                  setIsCreateModalOpen(true);
-                }}
-                className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)]"
-              >
-                Register candidate
-              </button>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-[var(--radius-panel)] bg-[color:var(--board-deep)] p-4 sm:p-5">
+            <div>
+              <dt className="text-xs font-semibold text-[#dce6fb]">Candidates</dt>
+              <dd className="mt-1.5 text-[1.75rem]">
+                <FlapText text={String(totalCandidates)} />
+              </dd>
             </div>
-          </header>
+            <div>
+              <dt className="text-xs font-semibold text-[#dce6fb]">Page</dt>
+              <dd className="mt-1.5 text-[1.75rem]">
+                <FlapText text={String(currentPage)} />
+              </dd>
+            </div>
+            <div className="col-span-2 border-t border-white/20 pt-3">
+              <dt className="text-xs font-semibold text-[#dce6fb]">Motto</dt>
+              <dd className="font-display mt-1 text-[1.375rem]">Faster routes, smarter deliveries</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
 
-          <section className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <header className="flex flex-col gap-4 border-b-2 border-[color:var(--ink)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-display text-[1.875rem] text-[color:var(--ink)]">Candidate Pipeline</h2>
+            <p className="mt-2 text-sm text-[color:var(--ink-muted)]">{totalLabel}</p>
+            <p className="mt-1 text-sm text-[color:var(--ink-muted)]">{pageLabel}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCreateCandidateError(null);
+              setCreateCandidateSuccess(null);
+              setIsCreateModalOpen(true);
+            }}
+            className="btn-primary gap-2 self-start sm:self-auto"
+          >
+            <Icon name="plus" className="h-4 w-4" />
+            Register candidate
+          </button>
+        </header>
+
+        <section className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="relative">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--ink-muted)]"
+            />
             <input
               type="search"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search by full name or email"
-              className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-2 text-sm text-[color:var(--text-strong)] outline-none ring-[color:var(--flow-blue)] transition focus:ring-2"
+              aria-label="Search by full name or email"
+              className="field w-full pl-9"
             />
-            <CandidateFilter
-              label="Filter candidates by status"
-              placeholder="All statuses"
-              options={statusOptions}
-              value={searchParams.get("status") ?? ""}
-              onChange={(value) => updateQueryFilter("status", value)}
-            />
-            <CandidateFilter
-              label="Filter candidates by stage"
-              placeholder="All stages"
-              options={stageOptions}
-              value={searchParams.get("stage") ?? ""}
-              onChange={(value) => updateQueryFilter("stage", value)}
-            />
-          </section>
+          </div>
+          <CandidateFilter
+            label="Filter candidates by status"
+            placeholder="All statuses"
+            options={statusOptions}
+            value={searchParams.get("status") ?? ""}
+            onChange={(value) => updateQueryFilter("status", value)}
+          />
+          <CandidateFilter
+            label="Filter candidates by stage"
+            placeholder="All stages"
+            options={stageOptions}
+            value={searchParams.get("stage") ?? ""}
+            onChange={(value) => updateQueryFilter("stage", value)}
+          />
+        </section>
 
-        {listStatus === "loading" ? (
-          <StateMessage tone="info">Loading candidates...</StateMessage>
-        ) : null}
+        <div className="mt-5">
+          {listStatus === "loading" ? <StateMessage tone="info">Loading candidates...</StateMessage> : null}
 
-        {listStatus === "error" && listError ? (
-          <StateMessage tone="error">
-            <p>{listError}</p>
-            <button
-              type="button"
-              onClick={retry}
-              className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
-            >
-              Try again
-            </button>
-          </StateMessage>
-        ) : null}
+          {listStatus === "error" && listError ? (
+            <StateMessage tone="error">
+              <p>{listError}</p>
+              <button type="button" onClick={retry} className="btn-danger mt-3">
+                Try again
+              </button>
+            </StateMessage>
+          ) : null}
 
-        {listStatus === "success" && normalizedCandidates.length === 0 ? (
-          <p className="text-[color:var(--text-muted)]">
-            No candidates have been registered yet.
-          </p>
-        ) : null}
+          {listStatus === "success" && normalizedCandidates.length === 0 ? (
+            <p className="panel px-5 py-10 text-center text-[color:var(--ink-muted)]">
+              No candidates have been registered yet.
+            </p>
+          ) : null}
 
-        {listStatus === "success" && normalizedCandidates.length > 0 && filteredCandidates.length === 0 ? (
-          <p className="text-[color:var(--text-muted)]">No candidates match the current search and filters.</p>
-        ) : null}
+          {listStatus === "success" && normalizedCandidates.length > 0 && filteredCandidates.length === 0 ? (
+            <p className="panel px-5 py-10 text-center text-[color:var(--ink-muted)]">
+              No candidates match the current search and filters.
+            </p>
+          ) : null}
 
-        {listStatus === "success" && filteredCandidates.length > 0 ? (
-          <ul className="space-y-3">
-            {filteredCandidates.map((candidate, index) => {
-              return (
-                <li key={`${candidate.id}-${index}`}>
-                  <Link
-                    href={`/candidates/${encodeURIComponent(candidate.id)}`}
-                    className="block rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5 transition hover:-translate-y-0.5 hover:border-[color:var(--flow-soft-blue)] hover:bg-[color:var(--flow-blue)]/5"
-                  >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <h3 className="font-brand-display text-lg font-semibold text-[color:var(--text-strong)]">{candidate.fullName}</h3>
-                        <p className="text-sm text-[color:var(--text-muted)]">{candidate.email}</p>
+          {listStatus === "success" && filteredCandidates.length > 0 ? (
+            <ul className="panel divide-y divide-[color:var(--hairline)] overflow-hidden">
+              {filteredCandidates.map((candidate, index) => {
+                return (
+                  <li key={`${candidate.id}-${index}`}>
+                    <Link
+                      href={`/candidates/${encodeURIComponent(candidate.id)}`}
+                      className="group grid gap-3 px-5 py-4 transition-colors hover:bg-[color:color-mix(in_srgb,var(--brand-primary)_5%,transparent)] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-6"
+                    >
+                      <div className="min-w-0">
+                        <h3 className="font-display text-[1.375rem] text-[color:var(--ink)] group-hover:text-[color:var(--brand-primary)]">
+                          {candidate.fullName}
+                        </h3>
+                        <p className="break-words text-sm text-[color:var(--ink-muted)]">{candidate.email}</p>
                       </div>
 
-                      <div className="text-sm text-[color:var(--text-muted)] sm:text-right">
+                      <div className="grid gap-0.5 text-sm text-[color:var(--ink)] sm:text-right">
                         <p>
-                          <span className="font-medium">Position:</span> {candidate.position}
+                          <span className="text-[color:var(--ink-muted)]">Position:</span> {candidate.position}
                         </p>
                         <p>
-                          <span className="font-medium">Status:</span> {candidate.status}
+                          <span className="text-[color:var(--ink-muted)]">Status:</span> {candidate.status}
                         </p>
                         <p>
-                          <span className="font-medium">Stage:</span> {candidate.stage}
+                          <span className="text-[color:var(--ink-muted)]">Stage:</span> {candidate.stage}
                         </p>
                       </div>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
+
+                      <Icon
+                        name="chevron-right"
+                        className="hidden h-5 w-5 text-[color:var(--ink-muted)] group-hover:text-[color:var(--brand-primary)] sm:block"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       </div>
 

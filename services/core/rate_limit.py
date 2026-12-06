@@ -46,6 +46,13 @@ FORGOT_PASSWORD_PER_ADDRESS: Final = Limit("forgot-password", 5, 15 * 60)
 RESET_PASSWORD_PER_ADDRESS: Final = Limit("reset-password", 10, 15 * 60)
 # Each question is a model call (cost, and the gateway's capacity).
 ASSISTANT_PER_ACCOUNT: Final = Limit("assistant", 30, 60)
+# A daily cap on top of the per-minute one, so a script that stays just under
+# 30 a minute cannot run up the model bill all day (NIST audit, SEC-30).
+ASSISTANT_DAILY_PER_ACCOUNT: Final = Limit("assistant:day", 300, 24 * 60 * 60)
+# An RFP upload runs intake, drafting and the approval opening: a dozen model
+# calls or more. A decision asking for changes runs a revision loop.
+RFP_UPLOAD_PER_ACCOUNT: Final = Limit("rfp:upload", 10, 60 * 60)
+RFP_DECISION_PER_ACCOUNT: Final = Limit("rfp:decision", 30, 60 * 60)
 
 TOO_MANY_REQUESTS: Final = "Too many requests. Please wait a moment and try again."
 MAX_KEYS: Final = 10_000
@@ -120,7 +127,23 @@ def check(limit: Limit, key: str, *, address: str) -> float | None:
 
 def enforce(limit: Limit, key: str, *, address: str) -> None:
     """Count the request under `key`; 429 with Retry-After when over `limit`."""
-    wait = check(limit, key, address=address)
+    _refuse_if_waiting(check(limit, key, address=address))
+
+
+def check_assistant(user_id: str, *, address: str) -> float | None:
+    """The assistant's two limits for one account: per minute, then per day."""
+    wait = check(ASSISTANT_PER_ACCOUNT, user_id, address=address)
+    if wait is not None:
+        return wait
+    return check(ASSISTANT_DAILY_PER_ACCOUNT, user_id, address=address)
+
+
+def enforce_assistant(user_id: str, *, address: str) -> None:
+    """`check_assistant` for an HTTP route: 429 with Retry-After when over either."""
+    _refuse_if_waiting(check_assistant(user_id, address=address))
+
+
+def _refuse_if_waiting(wait: float | None) -> None:
     if wait is None:
         return
     raise HTTPException(

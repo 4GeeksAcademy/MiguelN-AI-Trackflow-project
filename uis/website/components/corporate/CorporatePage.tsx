@@ -1,389 +1,222 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Journey } from "@/components/corporate/journey/Journey";
 
-type OpsMetric = {
-  label: string;
-  value: string;
-  tone: "blue" | "accent";
-};
-
-type ServiceCard = {
+type Benefit = {
+  /** What the outcome improves; shown as the row's status tile. */
+  tile: string;
   title: string;
   description: string;
 };
 
-type BenefitCard = {
-  eyebrow: string;
-  title: string;
-  description: string;
-  toneClassName: string;
-};
-
-const opsMetrics: OpsMetric[] = [
-  { label: "Countries in operation", value: "2", tone: "blue" },
-  { label: "People across teams", value: "130", tone: "blue" },
-  { label: "Annual revenue baseline", value: "EUR 9M", tone: "accent" },
-];
-
-const services: ServiceCard[] = [
+const benefits: Benefit[] = [
   {
-    title: "Unified Inventory API",
-    description:
-      "Real-time stock visibility for any SKU across both warehouses and automated low-stock alerts.",
-  },
-  {
-    title: "Carrier Intelligence",
-    description:
-      "Smart carrier selection and unified tracking based on destination, weight, urgency, and performance.",
-  },
-  {
-    title: "Reverse Logistics Automation",
-    description:
-      "Rule-based return approvals, automated collections, and AI-assisted product condition classification.",
-  },
-  {
-    title: "Bilingual CX Automation",
-    description:
-      "Spanish and English first-line support for tracking and returns, backed by ticketing and sentiment insights.",
-  },
-];
-
-const benefits: BenefitCard[] = [
-  {
-    eyebrow: "Speed",
+    tile: "Speed",
     title: "Real-time decision making",
-    description:
-      "Leadership and operations teams move from weekly manual reports to live KPI visibility.",
-    toneClassName: "border-[color:var(--flow-blue)]/30 bg-[color:var(--flow-blue)]/5",
+    description: "Leadership and operations teams move from weekly manual reports to live KPI visibility.",
   },
   {
-    eyebrow: "Reliability",
+    tile: "Reliability",
     title: "Fewer manual bottlenecks",
-    description:
-      "Automation in returns, tracking, and customer support reduces repetitive tasks and errors.",
-    toneClassName: "border-[color:var(--flow-accent)]/40 bg-orange-50",
+    description: "Automation in returns, tracking, and customer support reduces repetitive tasks and errors.",
   },
   {
-    eyebrow: "Scalability",
+    tile: "Scalability",
     title: "Scalable two-country operations",
-    description:
-      "A shared data pipeline and observability layer enable consistent execution in Mexico and Spain.",
-    toneClassName: "border-[color:var(--flow-soft-blue)]/60 bg-blue-50",
+    description: "A shared data pipeline and observability layer enable consistent execution in Mexico and Spain.",
   },
 ];
 
-function SectionFrame({ id, children }: { id?: string; children: React.ReactNode }) {
-  return (
-    <section id={id} className="mx-auto w-full max-w-[90rem] px-6 pb-20 md:px-10">
-      {children}
-    </section>
-  );
-}
+const companyFacts: { term: string; detail: string; tiles?: string }[] = [
+  { term: "Founded", detail: "2009" },
+  { term: "Headquarters", detail: "Monterrey, Mexico", tiles: "MTY" },
+  { term: "Tech Office", detail: "Zaragoza, Spain", tiles: "ZAZ" },
+  { term: "Current footprint", detail: "Warehousing + last-mile in two countries" },
+];
 
-function HeroSection() {
-  return (
-    <section id="home" className="mx-auto grid w-full max-w-[90rem] gap-8 px-6 pb-16 pt-8 md:grid-cols-12 md:px-10">
-      <div className="md:col-span-7">
-        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[color:var(--flow-blue)]/25 bg-[color:var(--flow-blue)]/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#1f56c8]">
-          TrackFlow Tech mandate
-        </p>
-        <h1 className="font-brand-display text-4xl font-bold leading-tight text-[color:var(--text-strong)] sm:text-5xl md:text-6xl">
-          Building the operating system
-          <span className="block text-[color:var(--flow-blue)]">for logistics in Mexico and Spain</span>
-        </h1>
-        <p className="mt-6 max-w-2xl text-base leading-relaxed text-[color:var(--text-muted)] sm:text-lg">
-          Founded in 2009, TrackFlow runs warehousing and last-mile delivery from Monterrey and Zaragoza. Today,
-          TrackFlow Tech is unifying fragmented systems so operations can scale with real-time visibility,
-          automation, and smarter decisions.
-        </p>
+const shell = "mx-auto w-full max-w-[90rem] px-5 sm:px-8 md:px-10";
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link
-            href="#contact"
-            className="rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-slate-800"
-          >
-            See transformation goals
-          </Link>
-          <Link
-            href="/candidates"
-            className="rounded-full border border-[color:var(--flow-soft-blue)]/60 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 hover:border-[color:var(--flow-blue)] hover:text-[color:var(--flow-blue)]"
-          >
-            Visit candidate tracker
-          </Link>
-        </div>
-
-        <div className="mt-10 grid gap-3 sm:grid-cols-3">
-          {opsMetrics.map((metric) => (
-            <article
-              key={metric.label}
-              className="rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm"
-            >
-              <p
-                className={`text-2xl font-bold ${
-                  metric.tone === "accent" ? "text-[#b55316]" : "text-[color:var(--flow-blue)]"
-                }`}
-              >
-                {metric.value}
-              </p>
-              <p className="text-sm text-slate-600">{metric.label}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-
-      <aside className="md:col-span-5" aria-label="Operations overview">
-        <div className="relative overflow-hidden rounded-3xl border border-[color:var(--flow-blue)]/20 bg-gradient-to-br from-[color:var(--flow-blue)] via-blue-700 to-blue-900 p-6 text-white shadow-[0_20px_60px_-28px_rgba(37,99,235,0.35)] sm:p-8">
-          <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-xl" />
-          <div className="absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-[color:var(--flow-accent)]/25 blur-2xl" />
-
-          <h2 className="font-brand-display text-2xl font-bold">Where complexity lives</h2>
-          <p className="mt-3 text-sm leading-relaxed text-blue-100">
-            Two warehouses, eight carriers, and high returns volume currently depend on manual processes.
-            Modernization focuses on unification, observability, and automation.
-          </p>
-
-          <dl className="mt-6 space-y-3">
-            <div className="flex items-center justify-between rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm">
-              <dt>Warehouses</dt>
-              <dd className="font-semibold">Monterrey + Zaragoza</dd>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm">
-              <dt>Carrier network</dt>
-              <dd className="font-semibold">8 integrated partners</dd>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm">
-              <dt>Returns volume</dt>
-              <dd className="font-semibold">18%-25% of orders</dd>
-            </div>
-          </dl>
-        </div>
-      </aside>
-    </section>
-  );
-}
-
-function ServicesSection() {
-  return (
-    <SectionFrame id="services">
-      <div className="rounded-3xl border border-[color:var(--flow-soft-blue)]/40 bg-white/85 p-8 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--flow-blue)]">
-          What we are building
-        </p>
-        <h2 className="mt-3 font-brand-display text-3xl font-bold text-[color:var(--text-strong)]">
-          Core systems prioritized by TrackFlow Tech
-        </h2>
-        <div className="mt-8 grid gap-4 md:grid-cols-4">
-          {services.map((service) => (
-            <article key={service.title} className="rounded-2xl border border-slate-200/80 bg-white p-5">
-              <h3 className="font-brand-display text-lg font-semibold text-slate-900">{service.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{service.description}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </SectionFrame>
-  );
-}
-
+/** The outcomes as a timetable: a status tile on each row's line, ruled like the board. */
 function BenefitsSection() {
   return (
-    <SectionFrame id="benefits">
-      <div className="grid gap-6 md:grid-cols-12">
+    <section id="benefits" className="scroll-mt-[var(--nav-h)]">
+      <div className={`${shell} grid gap-10 py-16 md:grid-cols-12 md:py-24`}>
         <div className="md:col-span-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--flow-blue)]">
-            Why this matters
-          </p>
-          <h2 className="mt-3 font-brand-display text-3xl font-bold text-[color:var(--text-strong)]">
+          <h2 className="font-display text-[clamp(2rem,3.6vw,3.25rem)] text-[color:var(--ink)]">
             Outcomes expected from modernization
           </h2>
-          <p className="mt-4 text-[color:var(--text-muted)]">
+          <p className="mt-5 max-w-[34rem] text-[1.0625rem] text-[color:var(--ink-muted)]">
             TrackFlow already has strong clients and operations. The gap is infrastructure. These outcomes reduce
             manual work, improve reliability, and support growth across both countries.
           </p>
         </div>
-        <div className="md:col-span-7">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {benefits.map((benefit, index) => (
-              <article
-                key={benefit.title}
-                className={`rounded-2xl border p-5 transition hover:-translate-y-[3px] hover:shadow-[0_20px_40px_-30px_rgba(15,23,42,0.45)] ${benefit.toneClassName} ${index === 2 ? "md:col-span-2" : ""}`}
-              >
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--flow-blue)]">
-                  {benefit.eyebrow}
-                </p>
-                <h3 className="mt-2 font-brand-display text-xl font-bold text-slate-900">{benefit.title}</h3>
-                <p className="mt-2 text-sm text-slate-600">{benefit.description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
+        <ul className="divide-y divide-[color:var(--hairline-strong)] border-y-2 border-[color:var(--ink)] md:col-span-7">
+          {benefits.map((benefit) => (
+            <li key={benefit.title} className="flex items-baseline gap-4 py-6 sm:gap-8">
+              <span className="flap w-[6.75rem] shrink-0 text-[0.9375rem] sm:w-32">{benefit.tile}</span>
+              <div className="min-w-0">
+                <h3 className="font-display text-[1.625rem] text-[color:var(--ink)]">{benefit.title}</h3>
+                <p className="mt-2 max-w-[40rem] text-[color:var(--ink-muted)]">{benefit.description}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
-    </SectionFrame>
+    </section>
   );
 }
 
+/** The call to act, on the board's own blue: the company's rows, then the callback form. */
 function ContactSection() {
   return (
-    <SectionFrame id="contact">
-      <div className="rounded-3xl border border-[color:var(--flow-blue)]/20 bg-white/90 p-8 shadow-sm md:p-10">
-        <div className="grid gap-8 md:grid-cols-2 md:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--flow-blue)]">
-              Company snapshot
-            </p>
-            <h2 className="mt-3 font-brand-display text-3xl font-bold text-[color:var(--text-strong)]">
-              TrackFlow is building the next stage of logistics
-            </h2>
-            <p className="mt-4 text-[color:var(--text-muted)]">
-              From warehouse floors to executive dashboards, the mission is clear: unify systems, automate
-              intelligently, and operate with real-time confidence.
-            </p>
-          </div>
-          <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm">
-            <p>
-              <span className="font-semibold text-slate-900">Founded:</span> 2009
-            </p>
-            <p>
-              <span className="font-semibold text-slate-900">Headquarters:</span> Monterrey, Mexico
-            </p>
-            <p>
-              <span className="font-semibold text-slate-900">Tech Office:</span> Zaragoza, Spain
-            </p>
-            <p>
-              <span className="font-semibold text-slate-900">Current footprint:</span> Warehousing + last-mile in two
-              countries
-            </p>
-          </div>
-        </div>
+    <section id="contact" className="scroll-mt-[var(--nav-h)] bg-[color:var(--board)] text-white [--focus-ring:#ffffff]">
+      <div className={`${shell} grid gap-12 py-16 md:grid-cols-12 md:py-24`}>
+        <div className="md:col-span-6">
+          <h2 className="font-display text-[clamp(2rem,3.6vw,3.25rem)]">
+            TrackFlow is building the next stage of logistics
+          </h2>
+          <p className="mt-5 max-w-[34rem] text-[1.0625rem]">
+            From warehouse floors to executive dashboards, the mission is clear: unify systems, automate
+            intelligently, and operate with real-time confidence.
+          </p>
 
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--flow-blue)]">
-              Direct contact
-            </p>
-            <h3 className="mt-2 font-brand-display text-xl font-bold text-slate-900">Need to reach TrackFlow?</h3>
-            <p className="mt-3 text-slate-600">
+          <dl className="mt-8 divide-y divide-white/25 border-y border-white/50">
+            {companyFacts.map((fact) => (
+              <div
+                key={fact.term}
+                className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-x-4 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]"
+              >
+                <dt className="text-sm">{fact.term}</dt>
+                <dd className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-semibold">
+                  {fact.tiles ? (
+                    <span className="flap px-1.5 text-sm" aria-hidden="true">
+                      {fact.tiles}
+                    </span>
+                  ) : null}
+                  {fact.detail}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-10">
+            <h3 className="font-display text-[1.625rem]">Need to reach TrackFlow?</h3>
+            <p className="mt-2 max-w-[34rem]">
               Contact our team directly and we will get back with the right department for your request.
             </p>
-            <div className="mt-4 space-y-2">
-              <p>
-                <span className="font-semibold text-slate-900">Phone:</span> +52 81 5555 0146
-              </p>
-              <p>
-                <span className="font-semibold text-slate-900">Email:</span> hello@trackflowlogistics.com
-              </p>
-            </div>
+            <dl className="mt-4 grid gap-1.5">
+              <div className="flex flex-wrap gap-x-2">
+                <dt>Phone:</dt>
+                <dd className="tabular font-semibold">+52 81 5555 0146</dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt>Email:</dt>
+                <dd className="font-semibold">hello@trackflowlogistics.com</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <form
+          className="panel self-start p-6 text-[color:var(--ink)] [--focus-ring:var(--brand-primary)] sm:p-8 md:col-span-6 lg:col-span-5 lg:col-start-8"
+          action="#"
+          method="post"
+          aria-label="Contact callback form"
+        >
+          <h3 className="font-display text-[1.75rem] text-[color:var(--ink)]">Share your details</h3>
+
+          <div className="mt-6 grid gap-4">
+            <label className="grid gap-1.5 text-sm font-semibold text-[color:var(--ink)]" htmlFor="lead-name">
+              Name
+              <input
+                id="lead-name"
+                name="name"
+                type="text"
+                required
+                className="field w-full font-normal"
+                placeholder="Your full name"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-sm font-semibold text-[color:var(--ink)]" htmlFor="lead-email">
+              Email
+              <input
+                id="lead-email"
+                name="email"
+                type="email"
+                required
+                className="field w-full font-normal"
+                placeholder="you@company.com"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-sm font-semibold text-[color:var(--ink)]" htmlFor="lead-phone">
+              Phone number
+              <input
+                id="lead-phone"
+                name="phone"
+                type="tel"
+                required
+                className="field w-full font-normal"
+                placeholder="+52 81 5555 0146"
+              />
+            </label>
           </div>
 
-          <form
-            className="rounded-2xl border border-slate-200 bg-slate-50 p-6"
-            action="#"
-            method="post"
-            aria-label="Contact callback form"
-          >
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--flow-blue)]">
-              Request a callback
-            </p>
-            <h3 className="mt-2 font-brand-display text-xl font-bold text-slate-900">Share your details</h3>
-
-            <div className="mt-4 grid gap-3">
-              <label className="grid gap-1 text-sm font-medium text-slate-700" htmlFor="lead-name">
-                Name
-                <input
-                  id="lead-name"
-                  name="name"
-                  type="text"
-                  required
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[color:var(--flow-blue)] focus:ring-2 focus:ring-[color:var(--flow-blue)]/20"
-                  placeholder="Your full name"
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-medium text-slate-700" htmlFor="lead-email">
-                Email
-                <input
-                  id="lead-email"
-                  name="email"
-                  type="email"
-                  required
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[color:var(--flow-blue)] focus:ring-2 focus:ring-[color:var(--flow-blue)]/20"
-                  placeholder="you@company.com"
-                />
-              </label>
-
-              <label className="grid gap-1 text-sm font-medium text-slate-700" htmlFor="lead-phone">
-                Phone number
-                <input
-                  id="lead-phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[color:var(--flow-blue)] focus:ring-2 focus:ring-[color:var(--flow-blue)]/20"
-                  placeholder="+52 81 5555 0146"
-                />
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="mt-4 inline-flex items-center justify-center rounded-full bg-[color:var(--flow-blue)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-            >
-              Contact me back
-            </button>
-          </form>
-        </div>
+          <button type="submit" className="btn-accent mt-6 min-h-12 w-full text-[0.9375rem] sm:w-auto sm:px-6">
+            Contact me back
+          </button>
+        </form>
       </div>
-    </SectionFrame>
+    </section>
   );
 }
 
 function CorporateFooter() {
   return (
-    <footer className="border-t border-[color:var(--flow-blue)]/15 bg-white/90">
-      <div className="mx-auto grid w-full max-w-[90rem] gap-8 px-6 py-10 md:grid-cols-3 md:px-10">
-        <div>
+    <footer className="bg-[color:var(--board-deep)] text-white [--focus-ring:#ffffff]">
+      <div className={`${shell} grid gap-10 py-14 md:grid-cols-12`}>
+        <div className="md:col-span-5">
           <div className="flex items-center gap-3">
             <Image
               src="/trackflow-logo.png"
               alt="TrackFlow logo symbol"
               width={40}
               height={40}
-              className="h-10 w-10 rounded-xl object-cover ring-1 ring-[color:var(--flow-blue)]/20"
+              className="h-10 w-10 rounded-[var(--radius-control)] bg-white object-cover"
             />
-            <p className="font-brand-display text-lg font-bold text-[color:var(--text-strong)]">TrackFlow Inc.</p>
+            <p className="font-display text-xl">TrackFlow Inc.</p>
           </div>
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-4 max-w-[30rem] text-sm text-[#dce6fb]">
             Last-mile delivery and warehouse management, now evolving through TrackFlow Tech across Mexico and Spain.
           </p>
         </div>
-        <div>
-          <p className="font-brand-display text-base font-bold text-[color:var(--text-strong)]">Quick links</p>
-          <ul className="mt-3 space-y-2 text-sm text-slate-600">
+        <div className="md:col-span-3">
+          <p className="font-semibold">Quick links</p>
+          <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <Link href="#services" className="transition hover:text-[color:var(--flow-blue)]">
+              <Link href="#services" className="text-[#dce6fb] underline-offset-4 hover:text-white hover:underline">
                 Services
               </Link>
             </li>
             <li>
-              <Link href="#benefits" className="transition hover:text-[color:var(--flow-blue)]">
+              <Link href="#benefits" className="text-[#dce6fb] underline-offset-4 hover:text-white hover:underline">
                 Benefits
               </Link>
             </li>
             <li>
-              <Link href="#contact" className="transition hover:text-[color:var(--flow-blue)]">
+              <Link href="#contact" className="text-[#dce6fb] underline-offset-4 hover:text-white hover:underline">
                 Contact
               </Link>
             </li>
           </ul>
         </div>
-        <div>
-          <p className="font-brand-display text-base font-bold text-[color:var(--text-strong)]">Motto</p>
-          <p className="mt-3 rounded-xl border border-[color:var(--flow-accent)]/40 bg-orange-50 px-4 py-3 text-sm font-semibold text-slate-700">
-            &quot;Faster routes, smarter deliveries&quot;
-          </p>
+        <div className="md:col-span-4">
+          <p className="font-semibold">Motto</p>
+          <p className="font-display mt-3 text-[1.75rem]">&quot;Faster routes, smarter deliveries&quot;</p>
         </div>
       </div>
-      <div className="border-t border-[color:var(--flow-blue)]/10 py-4 text-center text-xs text-slate-500">
+      <div className="border-t border-white/15 py-4 text-center text-xs text-[#dce6fb]">
         © 2026 TrackFlow Inc. All rights reserved.
       </div>
     </footer>
@@ -393,8 +226,7 @@ function CorporateFooter() {
 export function CorporatePage() {
   return (
     <main>
-      <HeroSection />
-      <ServicesSection />
+      <Journey />
       <BenefitsSection />
       <ContactSection />
       <CorporateFooter />

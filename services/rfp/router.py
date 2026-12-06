@@ -35,7 +35,17 @@ from pathlib import Path
 from typing import Annotated, Final, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.exc import SQLAlchemyError
 from sse_starlette import EventSourceResponse
 
@@ -47,6 +57,7 @@ from data.pipelines.rfp_intake.approval.decisions import REFUSAL_STATUS, Decisio
 from data.pipelines.rfp_intake.config import ROOT_DIR, get_rfp_settings
 from data.pipelines.rfp_intake.proposal import runner as proposal_runner
 from services.auth.dependencies import StaffUser
+from services.core import ai_switch, rate_limit
 from services.inventory.database import get_engine
 from services.notifications import stream as notifications
 from services.notifications.router import STREAM_RESPONSES, stream_notifications
@@ -120,17 +131,24 @@ def _save(directory: Path, ticket_id: UUID, data: bytes) -> Path:
     "/tickets",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=RfpTicketAccepted,
+    dependencies=[Depends(ai_switch.require_model_calls)],
 )
 def upload_rfp(
     user: StaffUser,
     background: BackgroundTasks,
+    request: Request,
     file: Annotated[UploadFile, File(description="The RFP, as a PDF")],
 ) -> RfpTicketAccepted:
     """Create one ticket per uploaded PDF and start its analysis in the background.
 
     415 for anything that is not a PDF, 413 over the size limit
-    (`RFP_MAX_UPLOAD_MB`), 422 for an empty file, 503 when storage fails.
+    (`RFP_MAX_UPLOAD_MB`), 422 for an empty file, 503 when storage fails, 429 over
+    `RFP_UPLOAD_PER_ACCOUNT`.
     """
+    # Each upload runs a dozen model calls or more (NIST audit, SEC-30).
+    rate_limit.enforce(
+        rate_limit.RFP_UPLOAD_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
+    )
     settings = get_rfp_settings()
     filename = _display_name(file.filename)
     declared_pdf = (
@@ -234,14 +252,22 @@ def decide_section(
     body: RfpDecisionRequest,
     user: StaffUser,
     background: BackgroundTasks,
+    request: Request,
 ) -> RfpApprovalDecision:
     """An owner approves, rejects or requests changes on their department's section.
 
     Only the owner's own account (`RFP_APPROVERS`) may decide: 403 otherwise.
     409 when the section is not waiting for a decision, the round is stale, or
     its revisions are used up; 422 for a missing comment. 202 once recorded:
-    the graph is resumed with the decision in the background.
+    the graph is resumed with the decision in the background. 429 over
+    `RFP_DECISION_PER_ACCOUNT`: a request for changes runs a revision loop.
     """
+    rate_limit.enforce(
+        rate_limit.RFP_DECISION_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
+    )
+    if body.action == "request_changes":
+        # A revision is a model call; approving or rejecting is not (NIST audit kill switch).
+        ai_switch.require_model_calls()
     engine = get_engine()
     try:
         decision = approval_runner.submit_decision(

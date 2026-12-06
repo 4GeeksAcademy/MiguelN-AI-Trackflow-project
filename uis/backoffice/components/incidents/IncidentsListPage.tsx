@@ -352,7 +352,15 @@ function IncidentsListContent() {
                       className="border-b border-[color:var(--border-soft)]/60 align-top text-slate-700"
                     >
                       <td className="py-4 pr-4">
-                        <p className="font-semibold text-[color:var(--foreground)]">{incident.title}</p>
+                        <Link
+                          href={`/incidents/${encodeURIComponent(incident.id)}`}
+                          className="font-semibold text-[color:var(--foreground)] underline-offset-4 transition hover:text-[color:var(--brand-primary)] hover:underline"
+                        >
+                          {incident.title}
+                        </Link>
+                        {incident.reference ? (
+                          <span className="ml-2 font-mono text-[0.7rem] text-slate-500">{incident.reference}</span>
+                        ) : null}
                         {/*
                           Seeded incidents have no title of their own - the CSV
                           had only a description, so short ones became both.

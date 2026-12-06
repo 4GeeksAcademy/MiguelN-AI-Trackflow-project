@@ -15,21 +15,19 @@ export function SessionBar() {
   const { user, signOut } = useSession();
 
   return (
-    <div className="border-b border-[color:var(--border-soft)] bg-[color:var(--surface)]">
+    <div className="bg-[color:var(--board-deep)] text-white [--focus-ring:#ffffff]">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
-        <p className="text-xs text-[color:var(--text-muted)]">
+        <p className="min-w-0 text-xs text-[#dce6fb]">
           Signed in{user ? " as " : ""}
-          {user ? <span className="font-semibold text-[color:var(--text-strong)]">{user.email}</span> : null}
+          {user ? <span className="font-semibold text-white">{user.email}</span> : null}
         </p>
 
         <div className="flex items-center gap-2">
           <Link
             href={PROFILE_PATH}
             aria-current={pathname === PROFILE_PATH ? "page" : undefined}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              pathname === PROFILE_PATH
-                ? "bg-[color:var(--flow-blue)]/10 text-[color:var(--flow-blue)]"
-                : "text-[color:var(--text-muted)] hover:text-[color:var(--flow-blue)]"
+            className={`rounded-[var(--radius-control)] px-3 py-1.5 text-xs font-semibold transition-colors ${
+              pathname === PROFILE_PATH ? "bg-white text-[color:var(--ink)]" : "text-white hover:bg-white/10"
             }`}
           >
             Profile
@@ -37,7 +35,7 @@ export function SessionBar() {
           <button
             type="button"
             onClick={signOut}
-            className="rounded-lg border border-[color:var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[color:var(--text-muted)] transition hover:border-[color:var(--flow-blue)] hover:text-[color:var(--flow-blue)]"
+            className="rounded-[var(--radius-control)] border border-white/60 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-white hover:bg-white/10"
           >
             Log out
           </button>

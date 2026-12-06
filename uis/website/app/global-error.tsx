@@ -31,11 +31,11 @@ export default function GlobalError({ error, unstable_retry }: GlobalErrorProps)
               <button
                 type="button"
                 onClick={() => unstable_retry()}
-                className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                className="btn-danger"
               >
                 Try again
               </button>
-              <Link href="/" className="text-sm font-semibold text-[color:var(--flow-blue)] hover:underline">
+              <Link href="/" className="text-link text-sm">
                 Go to the homepage
               </Link>
             </div>

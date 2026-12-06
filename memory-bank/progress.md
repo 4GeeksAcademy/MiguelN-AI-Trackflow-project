@@ -1,6 +1,106 @@
 # Development Progress
 
-Last updated: 2026-11-30
+Last updated: 2026-12-04
+
+## Update 2026-12-04 (later) - Capstone readiness: everything merged, every module reachable from the backoffice home
+
+Goals accomplished.
+- **Ticket:** `requested1.png` + `requested2.png` (before the capstone pitch video: all milestone PRs merged into the fork's `main`, every backoffice module with a visible entry point, every feature reachable by clicking from the backoffice home in one session, consistent auth/routing/layout). Branch `feature/presentation-readiness`.
+- **Decided with the developer:** build the essentials + analytics + admin/AI screens (not a system-status page); the menu is organised in sections and shown **only after a staff login** (never before sign-in or to customers; Admin for admins only); merge and fix the analyser branch with a UI; the developer restored the paused Supabase project; MCP auth for the demo through a local OIDC stand-in (scratchpad, not in the repo).
+- **Merges (requirement 1):** mentor PR #1 (static signup "Clear form" + success message) merged as is; mentor PR #2 (candidate note success) merged, ported to `uis/website/components/candidates/CandidateDetailPage.tsx` (only the "Note added" message was missing); the unmerged September milestone `incident-file-analyzer` merged for real. After the PR is merged on GitHub, `git branch -r --no-merged origin/main` is empty and #1/#2 show as merged.
+- **Incident Report Processor:** analysis core `packages/shared/trackflow_shared/incidents_analysis.py` on `incidents_csv.validate_csv_row`; `python analyze.py data/raw/incidents-trackflow.csv` prints the brief's exact figures (100 / 95 / 5, per-rule counts, breakdowns, 3.06) and exports one CSV row per metric; the branch's own rules had given 97 / 3. API `POST /api/incidents/analysis` and `/analysis/export` (staff; 413/415/422 in the `{field, message}` shape; no email ever returned). Obsolete parts of the branch (Flask blueprint, old tracker UI, .pyc, outputs, ticket image) dropped in the merge.
+- **Navigation (requirements 2-4):** `uis/backoffice/lib/navigation.ts` is the one catalogue (Operations, Incidents & support, Commercial, Insights, Admin + account menu); the header renders it as disclosure menus (mobile "Menu" panel) and the new home dashboard as one card per section. `lib/access.ts`: no links before sign-in, `ADMIN_PATHS = ["/admin"]`; `StaffGate` sends a customer from `/` to `/knowledge` and shows managers an admin-only notice; `app/(protected)/error.tsx` keeps the header on a crash; "Staff backoffice" link on the public site (`NEXT_PUBLIC_BACKOFFICE_URL`). `tests/frontend/backoffice/navigation.test.ts` fails if a page has no way in or a menu entry points nowhere.
+- **New screens:** incident detail `/incidents/[id]` (rows and the filing confirmation link to it); Analyze helpdesk CSV `/incidents/analysis`; "New product" form on Products; "Recalculate now" on the Weekly report (Prefect, polls the latest run); Sales forecast `/forecast` (new read-only `GET /forecasting/sales`, `services/forecasting/`, line chart with band and tooltip, validated palette `--chart-forecast`/`--chart-actual`, table view); Telemetry report `/telemetry-report` (task queue, polls `GET /tasks/{id}`); Agent insights `/agent-insights` (guardrail summary, memories, run lookup) and `/agent-insights/runs/[id]`, with a staff-only "View trace" link under each assistant answer; Users & roles `/admin/users` (admin only; own row read-only). Telemetry section catalogue extended (11 sections, `docs/telemetry/event-schemas.json` enums updated).
+- **Docs:** README (+ README.es) "Navigating the backoffice" route map; `docs/INCIDENTS.md`, `docs/SALES_FORECAST.md`, `docs/ASYNC_TASKS.md`, `docs/AUTHENTICATION-FRONTEND.md`; `docs/mcp/mcp-server.md` step 6 now says `--role manager`.
+- **Verification:**
+  - backend full suite **2642 passed, 66 skipped, 0 failed** (+32 new; without the stale `test_agent_evals.py`, as before); Jest **backoffice 468, website 170**; `tsc` and ESLint clean in both apps; ruff clean on new files; mypy only the known `Settings` false positives.
+  - Live stack (Supabase restored, Docker Qdrant + Redis, Prefect server + served deployment, Celery worker, API, MCP with the OIDC stand-in, backoffice production build): a Playwright walkthrough typing only the sign-in URL passed **39/39**: all 16 menu items and 16 dashboard cards, account menu, incident/supplier detail, CSV analysis (100/95/5 + download), forecast chart, telemetry report via the worker, "Recalculate now" finished, a live assistant answer about TRF-000017 through MCP and its trace, agent insights, users & roles; manager sees no Admin; a self-registered customer lands on the assistant with no staff menus; no console errors.
+- **Found and fixed during the walkthrough:** a reopened-menu bug (state tied to the page a menu was opened on) — menus now close on any header link and when focus leaves the header; "Incidents & support" wrapping; percent spacing in bar tables.
+- **Environment found:** Celery's default prefork pool fails natively on macOS with Python 3.14 (`spawn`; every task fails inside Celery). The demo worker runs with `--pool=threads`; documented in `docs/ASYNC_TASKS.md` (Compose/Linux unaffected). Demo accounts (admin, the three RFP owners, the MCP service account) were added to the git-ignored TinyDB; passwords are in the session scratchpad, not in the repo.
+
+Still missing / next goals.
+1. **The developer:** merge the `feature/presentation-readiness` PR on GitHub (that is what closes #1/#2 and the analyser branch), then fast-forward the laptop clone.
+2. **The developer:** rotate `LLM_API_KEY` (open since 2026-11-30); optionally configure the real Auth0 tenant (docs/mcp/mcp-server.md) instead of the local stand-in.
+3. No RFP ticket exists in Supabase yet (the RFP milestone ran on a throwaway Postgres while Supabase was paused): upload one of `PDF-examples/` during the demo (spends gateway credit).
+4. Open question kept as is: the API still lets an admin demote or deactivate themselves (pinned in `tests/auth/test_update_user.py`, "not endorsed"); the new UI prevents it for one's own row.
+5. The nightly cron has failed every night since 2026-11-06 (Supabase paused); it should succeed again from tonight. Acknowledge the old "nightly export" and historical "incidents not picked up" alerts before recording if they distract.
+
+## Update 2026-12-04 - Local `main` synced with GitHub; old ticket screenshots removed
+
+Goals accomplished.
+- **Problem:** on this Mac, `main` could neither be pushed nor pulled. It had been switched to while still at `189cb3c` (before PRs #9 and #10), and a commit was made on top of it (`e4650d5` "latest version update", which deletes the root `lead-instr.png` and `stages-todo.png`). Meanwhile PRs #9 (OWASP audit) and #10 (NIST AI security) had been merged on GitHub, and both updated those same two images. Git cannot settle "deleted here, changed there" on its own, so `git pull` stopped with a modify/delete conflict and the push was rejected as non-fast-forward.
+- **Fix:** `origin/main` (`4d20d54`) merged into local `main`. The conflict was settled as the developer chose: the two images stay deleted (they are the per-milestone ticket and checklist; the next milestone brings new ones). Docs that cite them by name are unchanged, because they only name them as sources. The merged tree is exactly GitHub's `main` minus those two files, plus this entry. It brings no code changes.
+- **Verification on the merged tree:** backend full suite **2610 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before; same as the 2026-11-30 baseline); Jest **581 passed** (website 170, backoffice 411); `tsc` and ESLint clean in both apps; mypy only the 13 known pre-existing findings. `ruff format --check` flags 6 files and `ruff check --isolated` one E501 (`data/process/knowledge_base.py:513`), all present before PRs #9/#10, so they were left untouched.
+
+Still missing / next goals:
+1. Carried over from 2026-11-30 (see that entry): the developer rotates `LLM_API_KEY`, sets `QDRANT_API_KEY` and runs `chmod 600 .env`; the open NIST roadmap items (report §8-§9, SEC-34 to SEC-39, D-4, R-3).
+2. Drop the next milestone's `lead-instr.png` / `stages-todo.png` into the repo root when it starts.
+3. Optional cleanup: the 6 pre-existing `ruff format` findings and the one E501 (only when that code is next edited).
+
+## Update 2026-11-30 (later) - NIST AI-security audit: inventory, security by design, report on the six functions
+
+Goals accomplished.
+- **Ticket:** the new `lead-instr.png` and `stages-todo.png` (Compliance Lead: an inventory of AI systems with owners, a NIST report on Govern/Identify/Protect/Detect/Respond/Recover with a prioritized roadmap, and the urgent protections, especially prompt injection and secrets, each with a reproducible test). Briefing `AI-integration-secure-practices.md` §2-§6. Branch `feature/nist-security-practices`, audited commit `26a565f`.
+- **Decided with the developer** (all four were the recommended options):
+  - guard `/knowledge/query` and keep the endpoint;
+  - the MCP server refuses final incident statuses, and a person finishes them in the backoffice;
+  - an incident runbook plus a kill switch;
+  - the full RFP fix, with the pure guard modules moved to `packages/shared`.
+- **Step 0 (docs only):** the README section "AI security: where a language model receives external input", the inputs LLM-01..LLM-13 and five gaps.
+- **Phase 1, inventory and governance:**
+  - `docs/security/ai-inventory.md`: AI-01..AI-12, with business and technical owners, the six model call sites, and the third-party "who controls what" table;
+  - `tests/security/test_ai_inventory.py` finds every model call by syntax tree and fails on an unlisted one.
+- **Phase 2, security by design** (findings SEC-24..SEC-33, all fixed):
+  - SEC-24: `/knowledge/query` now goes through `services/knowledge/service.py`: input guard, chunk sanitizing, envelopes, separated prompt (`rag.SYSTEM_PROMPT` + `respond.INSTRUCTION_HIERARCHY`), output guard, guardrail events. `rag.complete` added.
+  - The guard modules moved: `normalize`, `input_guard` and `isolation` are now in `packages/shared/trackflow_shared/guardrails/` (re-export shims in the agent; `py.typed` added). The graph fingerprint is unchanged.
+  - SEC-25/26:
+    - `isolation.sanitize_document` (narrow document rules; zero findings on the three sample RFPs, real requirements kept);
+    - `convert_to_markdown` cleans the RFP, and a quarantined one is discarded without a model call;
+    - every RFP-quoted field is enveloped, and no client name goes into a system prompt;
+    - proposal KB passages are sanitized and enveloped.
+  - SEC-27: the memory classifier's inputs are enveloped.
+  - SEC-28: `QDRANT_API_KEY` is wired to Qdrant and the API in Compose (tested on v1.20.0: empty = open, set = 401 without it).
+  - SEC-29: MCP `update_incident_status` refuses `resolved`/`discarded` with `human_confirmation_required`; `docs/mcp/TOOLS.md` regenerated.
+  - SEC-30: assistant 300/day per account, RFP uploads 10/h, decisions 30/h.
+  - SEC-31:
+    - `jwt_secret_key` and `resend_api_key` are now `SecretStr`;
+    - RAG settings errors name fields only. Confirmed live: the old message quoted `.env` values, including the end of a real key.
+  - SEC-33: the kill switch `AI_MODEL_CALLS_ENABLED` (`services/core/ai_switch.py` on the routes; `ModelCallsPaused` at `generation_endpoint()`/`embedding_endpoint()` as the backstop).
+  - New tests in `tests/security/`: inventory, shared guardrails, knowledge guard, RFP injection, prompt separation, secrets hygiene, kill switch, traceability, irreversible actions (a POLICY of every tool a model can call), model output sinks, and 3 rate-limit tests.
+- **Phase 3, report:**
+  - `docs/security/nist-ai-report.md`: six functions, 30 actions (P0 done / P1 / P2), the briefing's §4 and §5 sections, register SEC-24..SEC-39, risks and mitigations for the open items, the checklist appendix;
+  - `docs/security/indirect-prompt-injection.md` and `docs/security/ai-incident-runbook.md`;
+  - notes in the RAG, MCP, harness and RFP design docs; `.env.example` (`QDRANT_API_KEY`, `AI_MODEL_CALLS_ENABLED`); npm `security:ai` and `security:ai:probe`.
+- **Proof:**
+  - `audit/nist/probe.py` (offline, recording fake models): **16 open items on `26a565f` → 0**;
+  - `tests/security` on `26a565f` with the new files copied in: 9 failed, 6 files not importable, 60 passed → **114 passed**.
+- **Verification:**
+  - backend full suite **2610 passed, 66 skipped, 0 failed** (without the stale `test_agent_evals.py`, as before);
+  - ruff format, and `ruff check --isolated` with the repo selection, clean on the changed files (except one pre-existing E501 in `knowledge_base.py`);
+  - mypy: only the 13 known pre-existing findings.
+  - No UI files changed, so Jest and tsc were not rerun.
+- **Environment:**
+  - Docker Desktop was running; two throwaway Qdrant containers (ports 16333/16343) were removed after the API-key test;
+  - the baseline worktree was removed;
+  - a non-isolated `ruff --fix` had rewritten untouched code; reverted (see the memory note).
+
+Still missing / next goals.
+1. **The developer, now:** rotate `LLM_API_KEY` at the 4Geeks gateway. While confirming SEC-31, the old error printed the end of a `.env` value into the session output.
+2. **The developer:**
+   - set `QDRANT_API_KEY` in `.env`, then `docker compose up -d --force-recreate qdrant api`;
+   - `chmod 600 .env` (SEC-11).
+3. Open in the report (§8 and §9):
+   - SEC-34: data processing agreement and transfer basis for the LLM gateway; name a DPO or privacy contact (P1);
+   - SEC-36: alerting on guardrail and security events (P1);
+   - D-4: a CI security gate (P1);
+   - R-3: a runbook rehearsal (P1);
+   - SEC-37: a command to retire one memory (P1), and store backups (P2);
+   - SEC-35: per-component LLM keys (P2);
+   - SEC-38: the person behind an MCP call in the audit log (P2);
+   - SEC-39: a KB chunk integrity manifest (P2).
+4. Optional live check (spends gateway credit): `npm run rfp:smoke` and one `/knowledge/query` against the real models.
+5. Commit when asked (AGENTS.md workflow). Decide then about the ticket PNGs: the new versions are untracked, and the index still stages deleting the old ones.
+
 
 ## Update 2026-11-30 - Security: server hardening and the OWASP Top 10 audit, critical vulnerabilities fixed
 

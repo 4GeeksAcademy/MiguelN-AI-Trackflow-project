@@ -1,5 +1,6 @@
 "use client";
 
+import { PipelineRunControl } from "@/components/reporting/PipelineRunControl";
 import { useEffect, useState, type ReactNode } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
 import {
@@ -299,11 +300,22 @@ export function WeeklyPerformanceDashboard() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:px-10">
       <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
-        <p className="mb-2 text-sm font-medium text-slate-600">Executive reporting</p>
-        <h1 className="text-2xl font-semibold leading-tight">{REPORT_TITLE}</h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-600">Executive reporting</p>
+            <h1 className="text-2xl font-semibold leading-tight">{REPORT_TITLE}</h1>
+          </div>
+          <PipelineRunControl
+            onFinished={(run) => {
+              setStatus(run);
+              retry();
+            }}
+          />
+        </div>
         <p className="mt-2 max-w-3xl text-sm text-slate-600">
           How each warehouse performed for each client: goods received, orders dispatched, how often stock ran
-          low, and how accurate the inventory was.
+          low, and how accurate the inventory was. The pipeline recalculates every Monday at 06:00; staff can
+          recalculate now.
         </p>
       </header>
 

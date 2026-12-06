@@ -10,9 +10,9 @@ import logging
 
 import pytest
 
-from data.pipelines import rag
 from services.core import config, rate_limit
 from services.core.rate_limit import Limit, RateLimiter
+from services.knowledge import service as knowledge_service
 from tests.auth_support import PASSWORD, sign_in
 
 
@@ -81,7 +81,11 @@ def test_password_recovery_is_limited_per_address(client, limits_on):
 
 
 def test_assistant_questions_are_limited_per_account(client, limits_on, monkeypatch):
-    monkeypatch.setattr(rag, "query", lambda question: "An answer.")
+    monkeypatch.setattr(
+        knowledge_service,
+        "answer",
+        lambda question, *, user: knowledge_service.KnowledgeReply("An answer.", "answered", "k"),
+    )
     headers, _ = sign_in(client, "curious@example.com")
     ask = {"question": "What is the returns window in Spain?"}
 
@@ -136,3 +140,59 @@ def test_an_email_is_never_kept_as_a_key():
 
     assert "victim" not in key and "@" not in key
     assert key == rate_limit.account_key("victim@example.com")
+
+
+# --- NIST audit, SEC-30: every route that starts model calls is limited ---------------
+
+
+def test_the_assistant_also_has_a_daily_cap(client, limits_on, monkeypatch):
+    # The real cap is 300 a day; a cap of 3 shows the same rule in four requests.
+    monkeypatch.setattr(rate_limit, "ASSISTANT_DAILY_PER_ACCOUNT", Limit("assistant:day", 3, 86400))
+    monkeypatch.setattr(
+        knowledge_service,
+        "answer",
+        lambda question, *, user: knowledge_service.KnowledgeReply("An answer.", "answered", "k"),
+    )
+    headers, _ = sign_in(client, "steady-script@example.com")
+    ask = {"question": "What is the returns window in Spain?"}
+
+    statuses = [
+        client.post("/knowledge/query", json=ask, headers=headers).status_code for _ in range(4)
+    ]
+
+    assert statuses == [200, 200, 200, 429]
+    assert rate_limit.ASSISTANT_DAILY_PER_ACCOUNT.window_seconds == 86400
+
+
+def test_rfp_uploads_are_limited_per_account(client, limits_on):
+    headers, _ = sign_in(client, "rfp-staff@trackflow.com", role="manager")
+    not_a_pdf = {"file": ("notes.txt", b"hello", "text/plain")}
+
+    statuses = [
+        client.post("/rfp/tickets", files=not_a_pdf, headers=headers).status_code
+        for _ in range(rate_limit.RFP_UPLOAD_PER_ACCOUNT.max_requests + 1)
+    ]
+
+    # The limit is counted before the file is even looked at: 415 until it trips.
+    assert statuses[:-1] == [415] * rate_limit.RFP_UPLOAD_PER_ACCOUNT.max_requests
+    assert statuses[-1] == 429
+
+
+def test_rfp_decisions_are_limited_per_account(client, limits_on, monkeypatch, tmp_path):
+    from services.rfp import router as rfp_router
+    from tests.pipelines.rfp_intake.support import sqlite_engine
+
+    engine = sqlite_engine(tmp_path / "rfp.sqlite")
+    monkeypatch.setattr(rfp_router, "get_engine", lambda: engine)
+    headers, _ = sign_in(client, "owner@trackflow.com", role="manager")
+    path = f"/rfp/tickets/{'0' * 32}/sections/warehouse/decision"
+    body = {"action": "approve", "review_round": 1}
+
+    statuses = [
+        client.post(path, json=body, headers=headers).status_code
+        for _ in range(rate_limit.RFP_DECISION_PER_ACCOUNT.max_requests + 1)
+    ]
+
+    assert 429 not in statuses[:-1]
+    assert statuses[-1] == 429
+    engine.dispose()

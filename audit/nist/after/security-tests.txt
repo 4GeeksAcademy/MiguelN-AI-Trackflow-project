@@ -1,0 +1,4 @@
+# NIST audit - tests/security on the fixed code (branch feature/nist-security-practices).
+#   .venv/bin/python -m pytest tests/security -q -rfE
+
+114 passed in 47.23s

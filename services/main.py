@@ -35,6 +35,7 @@ from services.core.http_errors import (
     validation_failed_handler,
 )
 from services.core.http_security import SecurityMiddleware
+from services.forecasting.router import router as forecasting_router
 from services.incidents.router import router as incidents_router
 from services.inventory import database as inventory_database
 from services.inventory.routers.inventory import router as inventory_router
@@ -157,6 +158,7 @@ app.include_router(incidents_router)
 app.include_router(inventory_router)
 app.include_router(telemetry_router)
 app.include_router(reporting_router)
+app.include_router(forecasting_router)
 app.include_router(tasks_router)
 app.include_router(knowledge_router)
 app.include_router(agent_router)

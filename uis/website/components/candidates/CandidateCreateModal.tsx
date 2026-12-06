@@ -26,16 +26,14 @@ export function CandidateCreateModal({
   onReset,
 }: CandidateCreateModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--flow-blue)]/35 px-4 py-6">
-      <div
-        className="w-full max-w-2xl rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(12_28_63/0.45)] px-4 py-6">
+      <div className="panel max-h-full w-full max-w-2xl overflow-y-auto shadow-[var(--shadow-overlay)]">
+        <div className="flex items-start justify-between gap-4 bg-[color:var(--board)] px-6 py-5 text-white [--focus-ring:#ffffff]">
           <div>
-            <h2 className="font-brand-display text-xl font-semibold text-[color:var(--text-strong)]">
+            <h2 className="font-display text-[1.75rem]">
               Register new candidate
             </h2>
-            <p className="mt-1 text-sm text-[color:var(--text-muted)]">
+            <p className="mt-1 text-sm">
               Create a candidate record with the required profile and pipeline fields.
             </p>
           </div>
@@ -43,60 +41,61 @@ export function CandidateCreateModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-sm text-[color:var(--text-muted)] transition hover:bg-[color:var(--flow-blue)]/5"
+            className="btn shrink-0 border-white/60 bg-transparent text-white hover:border-white hover:bg-white/10"
           >
             Close
           </button>
         </div>
 
-        <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
-          <label className="block text-sm text-[color:var(--text-muted)] sm:col-span-2">
-            <span className="mb-1 block font-medium">Full name</span>
+        <div className="p-6">
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
+          <label className="block text-sm text-[color:var(--ink-muted)] sm:col-span-2">
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Full name</span>
             <input
               value={candidateFormValues.fullName}
               onChange={(event) => onFieldChange("fullName", event.target.value)}
-              className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+              className="field w-full"
               placeholder="Candidate full name"
             />
           </label>
 
-          <label className="block text-sm text-[color:var(--text-muted)]">
-            <span className="mb-1 block font-medium">Email</span>
+          <label className="block text-sm text-[color:var(--ink-muted)]">
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Email</span>
             <input
               type="email"
               value={candidateFormValues.email}
               onChange={(event) => onFieldChange("email", event.target.value)}
-              className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+              className="field w-full"
               placeholder="candidate@example.com"
             />
           </label>
 
-          <label className="block text-sm text-[color:var(--text-muted)]">
-            <span className="mb-1 block font-medium">Position</span>
+          <label className="block text-sm text-[color:var(--ink-muted)]">
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Position</span>
             <input
               value={candidateFormValues.position}
               onChange={(event) => onFieldChange("position", event.target.value)}
-              className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+              className="field w-full"
               placeholder="Applied position"
             />
           </label>
 
-          <label className="block text-sm text-[color:var(--text-muted)]">
-            <span className="mb-1 block font-medium">Status</span>
+          <label className="block text-sm text-[color:var(--ink-muted)]">
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
             <input
               value={candidateFormValues.status}
               onChange={(event) => onFieldChange("status", event.target.value)}
-              className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+              className="field w-full"
               placeholder="Current status"
             />
           </label>
 
-          <label className="block text-sm text-[color:var(--text-muted)]">
-            <span className="mb-1 block font-medium">Stage</span>
+          <label className="block text-sm text-[color:var(--ink-muted)]">
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
             <input
               value={candidateFormValues.stage}
               onChange={(event) => onFieldChange("stage", event.target.value)}
-              className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+              className="field w-full"
               placeholder="Pipeline stage"
             />
           </label>
@@ -105,7 +104,7 @@ export function CandidateCreateModal({
             <button
               type="submit"
               disabled={isCreatingCandidate}
-              className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:bg-[color:var(--flow-soft-blue)]/70"
+              className="btn-primary"
             >
               {isCreatingCandidate ? "Creating..." : "Create candidate"}
             </button>
@@ -113,7 +112,7 @@ export function CandidateCreateModal({
             <button
               type="button"
               onClick={onReset}
-              className="rounded-xl border border-[color:var(--border-soft)] px-4 py-2 text-sm font-medium text-[color:var(--text-muted)] transition hover:bg-[color:var(--flow-blue)]/5"
+              className="btn-secondary"
             >
               Reset
             </button>
@@ -131,6 +130,7 @@ export function CandidateCreateModal({
             {createCandidateSuccess}
           </StateMessage>
         ) : null}
+        </div>
       </div>
     </div>
   );

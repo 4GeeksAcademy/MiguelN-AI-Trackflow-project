@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "uis/website/components/corporate/journey/journey.module.css"
+        ],
+        "createdAt": "2026-12-05T23:01:10.804Z",
+        "reason": "Claude triage: .world::before is a 6px full-width edge (inset 0 0 auto) across the unrounded full-bleed stage, the board's lower frame between board and world; not a bar down one side of a rounded box"
+      }
+    ]
+  }
+}

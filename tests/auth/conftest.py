@@ -90,7 +90,7 @@ def craft_token() -> Callable[..., str]:
     """Sign arbitrary claims: the way to build legacy, forged or malformed tokens."""
 
     def craft(claims: dict[str, Any], *, key: str | None = None, algorithm: str = "HS256") -> str:
-        signing_key = key if key is not None else get_settings().jwt_secret_key
+        signing_key = key if key is not None else get_settings().jwt_secret_key.get_secret_value()
         return jwt.encode(claims, signing_key, algorithm=algorithm)
 
     return craft

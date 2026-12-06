@@ -304,7 +304,15 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
               <strong>{formatStatusLabel(confirmation.status)}</strong> at{" "}
               <strong>{formatBranchLabel(confirmation.branch)}</strong>.
             </p>
-            <p className="mt-1 font-mono text-xs break-all">Reference: {confirmation.id}</p>
+            <p className="mt-1 font-mono text-xs break-all">
+              Reference:{" "}
+              <Link
+                href={`/incidents/${encodeURIComponent(confirmation.id)}`}
+                className="font-semibold underline underline-offset-4"
+              >
+                {confirmation.id}
+              </Link>
+            </p>
             <p className="mt-2">
               The form is cleared and ready for the next report, or{" "}
               <Link href="/incidents" className="font-semibold underline underline-offset-4">

@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
       footer={
         <>
           Remembered it?{" "}
-          <Link href={LOGIN_PATH} className="font-semibold text-[color:var(--flow-blue)] hover:underline">
+          <Link href={LOGIN_PATH} className="text-link">
             Back to sign in
           </Link>
         </>
@@ -97,7 +97,7 @@ export default function ForgotPasswordPage() {
         {isSent ? (
           <>
             <StateMessage tone="success">{CONFIRMATION_MESSAGE}</StateMessage>
-            <p className="text-xs text-[color:var(--text-muted)]">
+            <p className="text-xs text-[color:var(--ink-muted)]">
               Nothing arrived? Reload this page to request another link.
             </p>
           </>
@@ -106,7 +106,7 @@ export default function ForgotPasswordPage() {
         <button
           type="submit"
           disabled={isSubmitting || isSent}
-          className="mt-2 rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-primary mt-2 min-h-11"
         >
           {isSent ? "Link sent" : isSubmitting ? "Sending..." : "Send reset link"}
         </button>

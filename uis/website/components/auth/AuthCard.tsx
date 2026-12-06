@@ -14,19 +14,16 @@ type AuthCardProps = {
 export function AuthCard({ title, subtitle, children, footer }: AuthCardProps) {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col justify-center px-4 py-12 sm:px-6 sm:py-16">
-      <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-7 shadow-[0_24px_90px_rgba(37,99,235,0.12)] sm:p-9">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--flow-accent)]">
-          Team access
-        </p>
-        <h1 className="font-brand-display mt-3 text-2xl font-bold text-[color:var(--text-strong)] sm:text-3xl">
-          {title}
-        </h1>
-        <p className="mt-2 text-sm text-[color:var(--text-muted)]">{subtitle}</p>
-
-        {children}
+      <section className="panel overflow-hidden shadow-[var(--shadow-overlay)]">
+        {/* The board: the form's name on the same enamel blue as the site header. */}
+        <div className="border-b-[6px] border-[color:var(--board-deep)] bg-[color:var(--board)] px-7 py-6 text-white sm:px-9">
+          <h1 className="font-display text-[2.25rem]">{title}</h1>
+          <p className="mt-2 text-sm text-white">{subtitle}</p>
+        </div>
+        <div className="px-7 pb-7 pt-1 sm:px-9 sm:pb-9">{children}</div>
       </section>
 
-      <p className="mt-6 text-center text-sm text-[color:var(--text-muted)]">{footer}</p>
+      <p className="mt-6 text-center text-sm text-[color:var(--ink-muted)]">{footer}</p>
     </main>
   );
 }

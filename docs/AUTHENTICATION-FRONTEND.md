@@ -242,3 +242,13 @@ npm run dev:backoffice # :3001
 
 Register at `/register` in either app, or bootstrap an admin with
 `uv run seed-user`.
+
+## Backoffice navigation and who sees what (2026-12-04)
+
+Decided with the developer: the backoffice menu is organised in sections and shown only after a staff member signs in.
+
+- `uis/backoffice/lib/navigation.ts` is the one catalogue of destinations (sections Operations, Incidents & support, Commercial, Insights, Admin, plus the account menu). The header (`components/common/BackofficeNavShell.tsx`, disclosure menus; a "Menu" panel below the `lg` breakpoint) and the home dashboard (`components/dashboard/DashboardPage.tsx`, one card per section) both render it.
+- Visibility comes from `lib/access.ts`, the same rule `StaffGate` enforces: nothing before sign-in (the sign-in screens show the wordmark only); a customer (`user`) sees the Support assistant and its account; admin and manager see every staff section; `/admin/*` (Users & roles) needs the admin role.
+- After signing in, a customer opening `/` is sent to `/knowledge` (`CUSTOMER_HOME`); staff land on the dashboard. A manager on an admin page sees an "administrators only" notice.
+- `app/(protected)/error.tsx` keeps the header when a page crashes.
+- `tests/frontend/backoffice/navigation.test.ts` fails when a page under `app/(protected)` has no menu entry (or, for a detail page, no declared inbound link) and when a menu entry points at a missing page.

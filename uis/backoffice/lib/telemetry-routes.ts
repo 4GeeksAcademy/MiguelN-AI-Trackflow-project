@@ -18,6 +18,17 @@ export type Section =
   | "register"
   | "forgot_password"
   | "reset_password"
+  | "weekly_report"
+  | "support_assistant"
+  | "rfp_intake"
+  | "rfp_detail"
+  | "operations_alerts"
+  | "incident_analysis"
+  | "sales_forecast"
+  | "telemetry_report"
+  | "agent_insights"
+  | "agent_run"
+  | "users_admin"
   | "public_site";
 
 const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +51,17 @@ const SECTION_BY_TEMPLATE: Record<string, Section> = {
   "/backoffice/inventory/orders": "inventory_orders",
   "/backoffice/inventory/orders/inbound": "inventory_inbound_order",
   "/backoffice/inventory/orders/outbound": "inventory_outbound_order",
+  "/reporting": "weekly_report",
+  "/knowledge": "support_assistant",
+  "/rfp": "rfp_intake",
+  "/rfp/{id}": "rfp_detail",
+  "/operations": "operations_alerts",
+  "/incidents/analysis": "incident_analysis",
+  "/forecast": "sales_forecast",
+  "/telemetry-report": "telemetry_report",
+  "/agent-insights": "agent_insights",
+  "/agent-insights/runs/{id}": "agent_run",
+  "/admin/users": "users_admin",
 };
 
 /** `/suppliers/12?x=1` becomes `/suppliers/{id}`: never the raw path or its query. */

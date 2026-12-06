@@ -1,0 +1,544 @@
+/*
+ * The parcel journey (home page). Two layouts from one DOM:
+ *
+ * - Stills (default): every station is a board band followed by its framed
+ *   still of the world. This is what renders without JavaScript and under
+ *   reduced motion.
+ * - Film (`data-film="on"`, set by ParcelJourney): a sticky stage holds the
+ *   board and the moving world; the bands become scroll lengths whose board
+ *   copy pins over the stage, and the camera follows the parcel.
+ *
+ * The first station measures the same in both, so the switch never moves
+ * anything in the first viewport.
+ */
+
+.journey {
+  --stage-h: calc(100svh - var(--nav-h));
+  --board-h: calc(var(--stage-h) * 0.56);
+  position: relative;
+  isolation: isolate;
+}
+
+@media (width < 860px) {
+  .journey {
+    --board-h: calc(var(--stage-h) * 0.7);
+  }
+}
+
+@media (width < 860px) and (height < 720px) {
+  .journey {
+    --board-h: calc(var(--stage-h) * 0.76);
+  }
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ stills */
+
+.stage {
+  display: none;
+}
+
+.band {
+  scroll-margin-top: var(--nav-h);
+}
+
+.pin {
+  background-color: var(--board);
+  color: var(--board-ink);
+}
+
+/* At least the film's board, and taller when a small screen's copy needs it. */
+.bandFirst .pin {
+  display: grid;
+  min-height: var(--board-h);
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: calc(var(--stage-h) - var(--board-h));
+  background-color: var(--platform);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-variation-settings: "wdth" 75;
+  font-weight: 700;
+}
+
+.tail {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ film */
+
+/*
+ * The stage spans the whole journey; inside it the board and the world are
+ * two sticky layers. The world sits above the bands, so a station's copy
+ * rolls up out of it into the board like a departures board turning over,
+ * and both layers let go together at the end (each margin box ends where
+ * the stage's last viewport ends).
+ */
+.journey[data-film="on"] .stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.journey[data-film="on"] .board {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 0;
+  height: var(--board-h);
+  margin-bottom: calc(var(--stage-h) - var(--board-h));
+}
+
+.journey[data-film="on"] .world {
+  position: sticky;
+  top: calc(var(--nav-h) + var(--board-h));
+  z-index: 2;
+  height: calc(var(--stage-h) - var(--board-h));
+  margin-top: calc(var(--board-h) - var(--stage-h));
+}
+
+.journey[data-film="on"] .band {
+  position: relative;
+  z-index: 1;
+  height: calc(var(--w) * var(--stage-h));
+  pointer-events: none;
+  scroll-margin-top: calc(var(--nav-h) - var(--hold));
+}
+
+.journey[data-film="on"] .services {
+  scroll-margin-top: calc(var(--nav-h) - var(--hold));
+}
+
+.journey[data-film="on"] .pin {
+  position: sticky;
+  top: var(--nav-h);
+  height: var(--board-h);
+  background-color: transparent;
+  pointer-events: auto;
+}
+
+.journey[data-film="on"] .frame {
+  display: none;
+}
+
+.journey[data-film="on"] .tail {
+  display: block;
+  height: calc(var(--stage-h) - var(--board-h));
+}
+
+.board {
+  position: relative;
+  background-color: var(--board);
+}
+
+.world {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--platform);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-variation-settings: "wdth" 75;
+  font-weight: 700;
+}
+
+/*
+ * The board's lower frame, the enamel sign's deep blue edge. It is drawn over
+ * the top of the world, so the next station's copy rolls up from behind it.
+ */
+.world::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 6px;
+  background-color: var(--board-deep);
+}
+
+.layer,
+.parcel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* ------------------------------------------------------------------ board copy */
+
+.pinInner {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 1.5rem;
+  height: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4svh, 3rem) 1.25rem calc(clamp(1.25rem, 4svh, 3rem) + 6px);
+}
+
+@media (width >= 640px) {
+  .pinInner {
+    padding-inline: 2rem;
+  }
+}
+
+@media (width >= 860px) {
+  .pinInner {
+    grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 1fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 5rem);
+    padding-inline: 2.5rem;
+  }
+}
+
+.copy {
+  min-width: 0;
+}
+
+.headline {
+  font-size: clamp(2.15rem, min(5.4vw, 7.6svh), 4.9rem);
+  font-variation-settings: "wdth" 70;
+  font-weight: 780;
+  letter-spacing: -0.015em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.title {
+  font-size: clamp(2rem, min(4.6vw, 7svh), 4.25rem);
+  font-variation-settings: "wdth" 70;
+  font-weight: 780;
+  letter-spacing: -0.012em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 38rem;
+  margin-top: clamp(0.75rem, 2.2svh, 1.5rem);
+  font-size: clamp(0.9375rem, 1.1vw + 0.2rem, 1.125rem);
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: clamp(1rem, 3svh, 2rem);
+}
+
+.actions a {
+  min-height: 2.875rem;
+  padding-inline: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+/* The secondary action on the board: white outline, white text (5.17:1). */
+.ghost {
+  border-color: rgb(255 255 255 / 0.6);
+  background-color: transparent;
+  color: #ffffff;
+}
+
+.ghost:hover {
+  border-color: #ffffff;
+  background-color: rgb(255 255 255 / 0.1);
+}
+
+.pin :focus-visible {
+  outline-color: #ffffff;
+}
+
+/* ------------------------------------------------------------------ the departures panel */
+
+.panel {
+  min-width: 0;
+  padding: 1rem 1.125rem;
+  border-radius: var(--radius-panel);
+  background-color: var(--board-deep);
+}
+
+.rows {
+  display: grid;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.625rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+
+.row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.row dd {
+  order: -1;
+}
+
+.rowLabel {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.term {
+  padding-top: 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #dce6fb; /* 12.1:1 on --board-deep */
+}
+
+.tiles {
+  display: inline-flex;
+  gap: 3px;
+  font-size: clamp(1.5rem, min(3vw, 5svh), 2.75rem);
+}
+
+.tile {
+  min-width: 0.78em;
+  height: 1.22em;
+  padding-inline: 0.06em;
+}
+
+.blank {
+  min-width: 0.42em;
+}
+
+/* A station's fact: the figure is the loudest thing on the board, its label set under it. */
+.figure {
+  padding: 1.125rem 1.375rem 1.375rem;
+}
+
+.figure .term {
+  padding: 0 0 0.875rem;
+}
+
+.figure .rows {
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.figure .row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.figure .tiles {
+  font-size: clamp(2.5rem, min(4.6vw, 7.5svh), 4.75rem);
+}
+
+.motto {
+  font-size: clamp(1.75rem, min(3.4vw, 5.6svh), 3.25rem);
+  font-variation-settings: "wdth" 70;
+  font-weight: 760;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+@keyframes tile-flip {
+  0% {
+    transform: perspective(24rem) rotateX(0deg);
+  }
+  45% {
+    transform: perspective(24rem) rotateX(-90deg);
+  }
+  55% {
+    transform: perspective(24rem) rotateX(90deg);
+  }
+  100% {
+    transform: perspective(24rem) rotateX(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin[data-arrived] .tile {
+    animation: tile-flip 560ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+  }
+}
+
+/* On a phone the panel folds into one compact row of tiles under the copy. */
+@media (width < 860px) {
+  .pinInner {
+    gap: 1rem;
+  }
+
+  .panel {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .term {
+    display: none;
+  }
+
+  .rows {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .rowLabel {
+    font-size: 0.75rem;
+  }
+
+  .tiles {
+    font-size: 1.125rem;
+  }
+
+  .figure {
+    padding: 0.75rem 0.875rem;
+  }
+
+  .figure .tiles {
+    font-size: clamp(1.5rem, 8vw, 2.25rem);
+  }
+
+  .motto {
+    font-size: 1.5rem;
+  }
+}
+
+/*
+ * Short phones: the intro carries the most copy, so the board tightens its
+ * spacing and type to keep every line on it.
+ */
+@media (width < 860px) and (height < 720px) {
+  .pinInner {
+    gap: 0.75rem;
+    padding-block: clamp(0.75rem, 2.5svh, 1.25rem) calc(clamp(0.75rem, 2.5svh, 1.25rem) + 6px);
+  }
+
+  .headline {
+    font-size: clamp(1.875rem, 9vw, 2.15rem);
+  }
+
+  .lede {
+    margin-top: 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .actions {
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+
+  .actions a {
+    min-height: 2.75rem;
+  }
+}
+
+/* ------------------------------------------------------------------ the route rail */
+
+.rail {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  padding: 0.5rem 1rem calc(0.625rem + env(safe-area-inset-bottom));
+  background-color: var(--platform);
+  border-top: 1px solid var(--hairline);
+}
+
+.rail ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+/* The line the stations sit on. */
+.rail ol::before {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  left: calc(100% / 12);
+  right: calc(100% / 12);
+  height: 2px;
+  background-color: var(--brand-soft);
+}
+
+.railLink {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-control);
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  font-variation-settings: "wdth" 85;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.railLink:hover {
+  color: var(--ink);
+}
+
+.dot {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--brand-soft);
+  border-radius: 999px;
+  background-color: var(--surface);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+
+.railLink[data-state="passed"] .dot {
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary);
+}
+
+.railLink[data-state="current"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.railLink[data-state="current"] .dot {
+  border-color: var(--ink);
+  background-color: var(--brand-accent);
+}
+
+@media (width < 640px) {
+  .railLink:not([data-state="current"]) .railLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .railLink {
+    font-size: 0.75rem;
+  }
+
+  .railLabel {
+    white-space: nowrap;
+  }
+}

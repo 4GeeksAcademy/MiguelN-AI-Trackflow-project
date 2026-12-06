@@ -267,6 +267,23 @@ npm run api                          # POST /knowledge/query
 npm run dev:backoffice               # http://localhost:3001/knowledge
 ```
 
+## Since the NIST audit (2026-11-30): the guarded endpoint
+
+`POST /knowledge/query` used to call `rag.query()`, which sent the raw question and the retrieved chunks to the model. Customers can call this route, and it had none of the agent's protections (SEC-24 in the [NIST report](../security/nist-ai-report.md)).
+
+The router now calls `services/knowledge/service.py::answer`:
+1. The agent's input guard runs first. Instruction changes and unreadable messages are refused for everyone, and personal tasks for customers, with the agent's fixed texts and no model call.
+2. `rag.retrieve`, then `isolation.sanitize_passages`.
+3. The messages: the unchanged `rag.SYSTEM_PROMPT` plus the agent's `INSTRUCTION_HIERARCHY` as the system message. The user message holds the question and every chunk, each in its own `<<untrusted ...>>` envelope.
+4. `rag.complete`. `generate_answer` now calls it too, unchanged.
+5. The output guard.
+
+Guardrail events go to the agent's trace store (`run_id` `knowledge-<hex>`). `rag.SYSTEM_PROMPT` itself is unchanged, so its hash, equality and no-digit tests still hold. None of the 14 knowledge-base chunks trips the output guard, for staff or customers.
+
+**Tests:** `tests/security/test_knowledge_guard.py`. The route's shape tests (`tests/test_knowledge_api.py`) now fake `service.answer`.
+
+`QDRANT_API_KEY` is passed to Qdrant by Compose (SEC-28): once it is set, the collection rejects any request without it.
+
 ## Known limitations
 
 - **Geography.** The knowledge-base documents place TrackFlow in the United States (Los Angeles) and Spain. `contexts/context.md` says Mexico (Monterrey). Answers follow the indexed documents, because faithfulness is measured against them.

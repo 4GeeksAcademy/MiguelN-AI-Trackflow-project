@@ -32,7 +32,7 @@ import time
 from collections.abc import Mapping
 from typing import Any, Final, NoReturn
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, WebSocket, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket, status
 from fastapi.websockets import WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -51,7 +51,7 @@ from services.agent.chat.store import ChatSession, get_chat_store
 from services.agent.guardrails.session import Session, audience_for_role
 from services.agent.memory.store import get_memory_store
 from services.auth.dependencies import CurrentUser, is_admin, user_from_token
-from services.core import rate_limit
+from services.core import ai_switch, rate_limit
 from services.core.security import decode_access_token
 from services.users.models import UserInDB
 
@@ -83,13 +83,16 @@ def chat_hubs(app: FastAPI) -> ChatHubs:
 # --- REST ----------------------------------------------------------------------------
 
 
-@router.post("/sessions", response_model=ChatSessionView, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/sessions",
+    response_model=ChatSessionView,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ai_switch.require_model_calls)],
+)
 def create_chat_session(
     user: CurrentUser, request: Request, body: ChatSessionCreate | None = None
 ) -> ChatSessionView:
-    rate_limit.enforce(
-        rate_limit.ASSISTANT_PER_ACCOUNT, user.id, address=rate_limit.client_address(request)
-    )
+    rate_limit.enforce_assistant(user.id, address=rate_limit.client_address(request))
     conversation_id = get_memory_store().ensure_conversation(None, user.id)
     session = get_chat_store().create_session(
         conversation_id, user_id=user.id, client_id=None if body is None else body.client_id
@@ -303,8 +306,12 @@ async def _read(
         text = frame.data.text if isinstance(frame, UserMessageFrame) else frame.data.new_input
         # Each message is a model call: the same per-account limit as
         # POST /agent/query (OWASP audit SEC-05). A bare interrupt costs nothing.
-        if text and rate_limit.check(rate_limit.ASSISTANT_PER_ACCOUNT, user_id, address=address):
+        if text and rate_limit.check_assistant(user_id, address=address):
             subscription.offer(error_event("rate_limited", rate_limit.TOO_MANY_REQUESTS))
+            continue
+        # The AI kill switch (NIST audit): no new answer while it is on.
+        if text and not ai_switch.model_calls_enabled():
+            subscription.offer(error_event("ai_paused", ai_switch.AI_PAUSED))
             continue
         if await hub.send(text, agent_session) == SESSION_CLOSED:
             subscription.offer(

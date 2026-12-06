@@ -1,30 +1,325 @@
 @import "tailwindcss";
 
+/*
+ * TrackFlow "Departures Board" world (DESIGN.md). The token values below are
+ * shared with uis/backoffice/app/globals.css: keep the two in sync.
+ *
+ * Roles: Flow Blue is the enamel board (the home page's board band, primary
+ * fills, links); pages sit on a pale "platform" ground with white panels and
+ * deep blue ink; Soft Blue draws hairlines and the route line; Cream Orange is
+ * reserved for the parcel, the live "now" state and the home page's one
+ * invited action, and never carries a status.
+ */
 :root {
-  --background: #f2f7ff;
-  --foreground: #2563eb;
+  color-scheme: light;
+
+  --board: #2563eb;
+  --board-deep: #0e2a6b;
+  --board-ink: #ffffff; /* 5.17:1 on --board */
+  --platform: #eef2f9;
   --surface: #ffffff;
-  --flow-blue: #2563eb;
-  --flow-soft-blue: #82a2e5;
-  --flow-accent: #ff9142;
-  --text-strong: #2563eb;
-  --text-muted: #536b90;
-  --border-soft: rgba(130, 162, 229, 0.4);
+  --surface-sunk: #f5f8fc;
+  --ink: #0c1c3f; /* 16.75:1 on white, 14.92:1 on --platform */
+  --ink-muted: #4a5b7e; /* 6.80:1 on white, 6.06:1 on --platform */
+  --hairline: #d6deec;
+  --hairline-strong: #b9c6dd;
+
+  --brand-primary: #2563eb; /* 5.17:1 as text on white, 4.60:1 on --platform */
+  --brand-primary-hover: #1d4ed8; /* white on it: 6.70:1 */
+  --brand-soft: #82a2e5;
+  --brand-accent: #ff9142;
+  --on-brand: #ffffff;
+  --on-accent: #0c1c3f; /* 7.48:1 on --brand-accent */
+  --focus-ring: #2563eb;
+  --status-critical: #d03b3b;
+
+  /* Names the screens already use, pointed at the world's roles. */
+  --background: var(--platform);
+  --foreground: var(--ink);
+  --flow-blue: var(--brand-primary);
+  --flow-soft-blue: var(--brand-soft);
+  --flow-accent: var(--brand-accent);
+  --text-strong: var(--ink);
+  --text-muted: var(--ink-muted);
+  --border-soft: var(--hairline);
+
+  --radius-tile: 3px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --shadow-overlay: 0 18px 40px -16px rgba(12, 28, 63, 0.32), 0 2px 6px rgba(12, 28, 63, 0.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Height of the sticky site header; the home page's journey stage sits below it. */
+  --nav-h: 3.5rem;
+}
+
+@media (width >= 40rem) {
+  :root {
+    --nav-h: 4rem;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-plus-jakarta);
-  --font-brand-display: var(--font-space-grotesk);
+  --font-sans: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
+  --font-brand-display: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-plus-jakarta), "Segoe UI", sans-serif;
+  font-family: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--brand-primary);
+  scrollbar-color: var(--hairline-strong) transparent;
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.22);
+  background: color-mix(in srgb, var(--brand-primary) 24%, transparent);
+}
+
+/* Blue surfaces (header, contact, footer) set --focus-ring to white for their own controls. */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/*
+ * World utilities. Each sets several declarations, so Tailwind v4 sorts it
+ * before single-purpose utilities: a `w-24`, `px-6` or `min-h-12` written next
+ * to one of these still wins. None of them sets a width.
+ */
+@utility font-display {
+  font-variation-settings: "wdth" 72;
+  font-weight: 760;
+  letter-spacing: -0.012em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+@utility font-condensed {
+  font-variation-settings: "wdth" 82;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility page-shell {
+  margin-inline: auto;
+  max-width: 76rem;
+  padding: 2rem 1rem 3rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 48rem) {
+    padding-inline: 2.5rem;
+  }
+}
+
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 620;
+  font-variation-settings: "wdth" 92;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+  &:disabled,
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+@utility btn-primary {
+  @apply btn;
+  background-color: var(--brand-primary);
+  color: var(--on-brand);
+  &:hover:not(:disabled) {
+    background-color: var(--brand-primary-hover);
+  }
+}
+
+/* The one invited action of a page: Cream Orange, ink text (7.48:1). */
+@utility btn-accent {
+  @apply btn;
+  background-color: var(--brand-accent);
+  color: var(--on-accent);
+  &:hover:not(:disabled) {
+    background-color: #ff7d1f;
+  }
+}
+
+@utility btn-secondary {
+  @apply btn;
+  background-color: var(--surface);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+  &:hover:not(:disabled) {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+  }
+}
+
+@utility btn-quiet {
+  @apply btn;
+  background-color: transparent;
+  color: var(--brand-primary);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--brand-primary) 9%, transparent);
+  }
+}
+
+@utility btn-danger {
+  @apply btn;
+  background-color: var(--surface);
+  border-color: var(--color-red-300);
+  color: var(--color-red-700);
+  &:hover:not(:disabled) {
+    background-color: var(--color-red-50);
+  }
+}
+
+@utility field {
+  padding: 0.5rem 0.75rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  transition:
+    border-color 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out);
+  &::placeholder {
+    color: var(--ink-muted);
+  }
+  &:hover:not(:disabled):not(:focus) {
+    border-color: color-mix(in srgb, var(--brand-primary) 45%, var(--hairline-strong));
+  }
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--status-critical);
+  }
+  &:disabled {
+    background-color: var(--surface-sunk);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+}
+
+@utility text-link {
+  color: var(--brand-primary);
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-primary) 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 120ms var(--ease-out);
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/*
+ * The split-flap tile, the world's signature: figures, station codes and
+ * status words only. The hairline across its middle is the flap split; a
+ * tile on a coloured fill sets `--flap-split` to a shade of that fill, so the
+ * split never reads as a strikethrough.
+ */
+@utility flap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.125em 0.4em;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-tile);
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.5px),
+    var(--flap-split, var(--hairline)) calc(50% - 0.5px),
+    var(--flap-split, var(--hairline)) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "wdth" 80;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* Table header cell and body row in the timetable rhythm. */
+@utility table-th {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--hairline-strong);
+  background-color: var(--surface-sunk);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 620;
+  font-variation-settings: "wdth" 85;
+  letter-spacing: 0.01em;
+  text-align: left;
+}
+
+@utility table-row {
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color 120ms var(--ease-out);
+  &:hover {
+    background-color: color-mix(in srgb, var(--brand-primary) 4%, transparent);
+  }
+}
+
+/*
+ * The flap turning over, played once when a figure or status changes. Used
+ * only behind `motion-safe:`, so reduced motion shows the new value at once.
+ */
+@keyframes flap-flip {
+  0% {
+    transform: perspective(28rem) rotateX(0deg);
+  }
+  45% {
+    transform: perspective(28rem) rotateX(-88deg);
+  }
+  55% {
+    transform: perspective(28rem) rotateX(88deg);
+  }
+  100% {
+    transform: perspective(28rem) rotateX(0deg);
+  }
 }

@@ -34,6 +34,8 @@ class ErrorCode(StrEnum):
     INCIDENT_NOT_FOUND = "incident_not_found"
     PRODUCT_NOT_FOUND = "product_not_found"
     INVALID_STATUS_TRANSITION = "invalid_status_transition"
+    # A change that cannot be undone: a person makes it, never a tool call.
+    HUMAN_CONFIRMATION_REQUIRED = "human_confirmation_required"
     UPSTREAM_REJECTED = "upstream_rejected"
     UPSTREAM_UNAVAILABLE = "upstream_unavailable"
     UPSTREAM_AUTH_FAILED = "upstream_auth_failed"
@@ -59,6 +61,11 @@ ERROR_DESCRIPTIONS: Final[dict[ErrorCode, str]] = {
     ErrorCode.INVALID_STATUS_TRANSITION: (
         "The incident lifecycle does not allow that status change; the message says "
         "which moves are available."
+    ),
+    ErrorCode.HUMAN_CONFIRMATION_REQUIRED: (
+        "The change cannot be undone - a resolved or discarded incident can never be "
+        "reopened - so a person makes it in the TrackFlow backoffice (Incidents), not a "
+        "tool call. Nothing was changed."
     ),
     ErrorCode.UPSTREAM_REJECTED: (
         "The Incidents Manager or the inventory refused the request; `field` and the "

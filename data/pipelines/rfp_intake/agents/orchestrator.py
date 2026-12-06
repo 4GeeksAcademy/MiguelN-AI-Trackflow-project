@@ -107,7 +107,8 @@ def describe_metadata(metadata: dict[str, Any]) -> str:
 
 def build_user_message(markdown: str, metadata: dict[str, Any]) -> str:
     return (
-        f"METADATA (extracted by TrackFlow)\n{describe_metadata(metadata)}\n\n"
+        "METADATA (extracted by TrackFlow from the RFP)\n"
+        f"{llm.envelope('rfp_metadata', describe_metadata(metadata))}\n\n"
         f"DOCUMENT\n{llm.envelope('rfp_document', markdown)}"
     )
 

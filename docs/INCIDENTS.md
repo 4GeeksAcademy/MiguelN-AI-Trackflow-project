@@ -472,3 +472,16 @@ npm run dev:backoffice   # backoffice on :3001
 
 Then sign in and open **Incidents**. `uis/backoffice/.env.local` points
 `NEXT_PUBLIC_API_URL` at `http://localhost:8000`.
+
+## Incident detail and the helpdesk analyser (2026-12-04)
+
+**Detail page.** Each row title in `/incidents` links to `/incidents/[id]` (`components/incidents/IncidentDetailPage.tsx`, `GET /api/incidents/{id}`): the full description, the helpdesk `reference` (TRF-000482) when the incident was seeded, category, branch, origin, timestamps and the same lifecycle control as the list. The confirmation after filing links to it too.
+
+**Incident Report Processor.** The September milestone (`contexts/indicent-file-analysis.md`, branch `incident-file-analyzer`) is merged. Its analysis lives in `packages/shared/trackflow_shared/incidents_analysis.py`, built on `incidents_csv.validate_csv_row`, so the CLI, the upload screen and the seed apply one rule set. Against `data/raw/incidents-trackflow.csv` it reports exactly the brief's figures: 100 rows, 95 valid, 5 invalid (one per rule: tracking number, carrier/country, category, email, closed without score), the category/status/country breakdowns and a 3.06 satisfaction average over 52 closed incidents.
+
+- CLI: `uv run python analyze.py data/raw/incidents-trackflow.csv` prints the brief's report, then asks `Export results to CSV? [y / n]` (`--export PATH` / `--no-export` for scripts). The export has one row per metric (`metric,dimension,value`) and is written beside the source as `<name>_results.csv` (git-ignored).
+- API (staff only): `POST /api/incidents/analysis` (multipart `file`) returns the analysis as JSON; `POST /api/incidents/analysis/export` returns the metrics CSV with a `Content-Disposition` file name. 415 not a CSV, 413 over 5 MB, 422 empty / not UTF-8 / missing columns, always in the `{detail: {field, message}}` shape. Nothing is stored.
+- Backoffice: "Analyze helpdesk CSV" (`/incidents/analysis`) uploads a file, shows totals, the four breakdowns as tables with bars, the invalid rows by line, incident id and rule, and downloads the metrics CSV.
+- No customer email reaches any output: invalid rows are identified by line and incident id only (tests in `tests/scripts/test_analyze_incidents.py` and `tests/test_incident_analysis_api.py`).
+
+The branch's own rules (tracking numbers of 10-20 characters, no carrier/country check) had reported 97 / 3; the merge kept the brief's rules. Its logbook is in `docs/incident-analyzer/LOGBOOK.md`.

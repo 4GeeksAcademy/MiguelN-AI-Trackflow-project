@@ -16,8 +16,18 @@ export const CUSTOMER_PATHS: readonly string[] = ["/account", "/knowledge"];
 /** Where the staff-only screen sends a customer instead. */
 export const CUSTOMER_HOME = "/knowledge";
 
+/**
+ * Pages for the admin role alone: account and role management. The API refuses a manager
+ * the same writes (`PUT /users/{id}` changes `role` and `is_active` for admins only).
+ */
+export const ADMIN_PATHS: readonly string[] = ["/admin"];
+
 export function isStaff(role: UserRole | null | undefined): boolean {
   return role != null && STAFF_ROLES.includes(role);
+}
+
+export function isAdmin(role: UserRole | null | undefined): boolean {
+  return role === "admin";
 }
 
 function underPath(pathname: string, path: string): boolean {
@@ -25,16 +35,22 @@ function underPath(pathname: string, path: string): boolean {
 }
 
 export function canOpen(role: UserRole | null | undefined, pathname: string): boolean {
+  if (ADMIN_PATHS.some((path) => underPath(pathname, path))) {
+    return isAdmin(role);
+  }
   return isStaff(role) || CUSTOMER_PATHS.some((path) => underPath(pathname, path));
 }
 
-/** The navigation links a signed-in account may follow; every link when the role is unknown. */
+/**
+ * The navigation links an account may follow. None before signing in: the sign-in screens
+ * show no staff destinations at all (decided with the developer, 2026-12-04).
+ */
 export function visibleLinks<T extends { href: string }>(
   links: readonly T[],
   role: UserRole | null | undefined,
 ): T[] {
-  if (role === undefined) {
-    return [...links];
+  if (role == null) {
+    return [];
   }
   return links.filter((link) => canOpen(role, link.href));
 }
