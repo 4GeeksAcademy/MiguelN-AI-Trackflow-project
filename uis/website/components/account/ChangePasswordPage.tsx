@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthField } from "@/components/auth/AuthField";
+import { PageBoard } from "@/components/common/PageBoard";
 import { StateMessage } from "@/components/common/StateMessage";
 import {
   emptyChangePasswordFormValues,
@@ -75,17 +76,14 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col px-6 py-10 md:px-10 md:py-14">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--flow-accent)]">Account</p>
-        <h1 className="font-brand-display mt-3 text-3xl font-bold text-[color:var(--text-strong)] md:text-4xl">Change password</h1>
-        <p className="mt-2 text-sm text-[color:var(--text-muted)]">
-          Confirm your current password, then choose a new one. You stay signed in on this device
-          afterwards.
-        </p>
-      </header>
+    <main>
+      <PageBoard title="Change password">
+        Confirm your current password, then choose a new one. You stay signed in on this device
+        afterwards.
+      </PageBoard>
 
-      <section className="mt-8 rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 p-6 shadow-[0_24px_90px_rgba(37,99,235,0.1)] backdrop-blur md:p-8">
+      <div className="mx-auto flex w-full max-w-3xl flex-col px-6 py-8 md:px-10 md:py-10">
+      <section className="panel p-6 md:p-8">
         <form className="grid gap-4" onSubmit={handleSubmit} noValidate>
           <AuthField
             label="Current password"
@@ -117,7 +115,7 @@ export default function ChangePasswordPage() {
             error={errors.confirmPassword}
           />
 
-          <p className="text-xs text-[color:var(--text-muted)]">
+          <p className="text-xs text-[color:var(--ink-muted)]">
             Changing your password also cancels any reset links you have requested.
           </p>
 
@@ -125,19 +123,20 @@ export default function ChangePasswordPage() {
           {successMessage ? <StateMessage tone="success">{successMessage}</StateMessage> : null}
 
           <div className="flex items-center justify-between gap-4">
-            <Link href="/account/profile" className="text-sm font-medium text-[color:var(--flow-blue)] hover:underline">
+            <Link href="/account/profile" className="text-link text-sm">
               Back to profile
             </Link>
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-primary min-h-11"
             >
               {isSaving ? "Saving..." : "Update password"}
             </button>
           </div>
         </form>
       </section>
+      </div>
     </main>
   );
 }

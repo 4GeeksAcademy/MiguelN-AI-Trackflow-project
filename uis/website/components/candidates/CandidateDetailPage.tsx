@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/common/Icon";
 import { StateMessage } from "@/components/common/StateMessage";
 import {
   applyCandidateFormValues,
@@ -317,18 +318,22 @@ export default function CandidateDetailPage() {
   );
 
   return (
-    <main className="px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-5xl rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-[0_22px_58px_-40px_rgba(37,99,235,0.45)] sm:p-8">
-        <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
+    <main>
+      <header className="bg-[color:var(--board)] text-white [--focus-ring:#ffffff]">
+        <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 sm:py-9">
           <Link
             href="/candidates"
-            className="mb-4 inline-flex text-sm font-semibold text-[color:var(--flow-blue)] transition hover:text-[color:var(--flow-soft-blue)]"
+            className="-ml-1 mb-4 inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-1 py-0.5 text-sm font-semibold text-white underline-offset-4 hover:underline"
           >
-            {"<- "}Back to candidates
+            <Icon name="arrow-left" className="h-4 w-4" />
+            Back to candidates
           </Link>
-          <h1 className="font-brand-display text-2xl font-semibold text-[color:var(--text-strong)]">Candidate Detail</h1>
-          <p className="mt-2 text-sm text-[color:var(--text-muted)]">Candidate ID: {id || "-"}</p>
-        </header>
+          <h1 className="font-display text-[clamp(2rem,4vw,2.75rem)]">Candidate Detail</h1>
+          <p className="tabular mt-2 break-all text-sm">Candidate ID: {id || "-"}</p>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
 
         {!id ? (
           <StateMessage tone="error">
@@ -344,7 +349,7 @@ export default function CandidateDetailPage() {
             <button
               type="button"
               onClick={retryCandidate}
-              className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+              className="btn-danger mt-3"
             >
               Try again
             </button>
@@ -353,32 +358,30 @@ export default function CandidateDetailPage() {
 
         {candidateFetchStatus === "success" && candidate ? (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--flow-blue)]/5 p-5">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h2 className="font-brand-display text-xl font-semibold text-[color:var(--text-strong)]">{candidateName}</h2>
-                  <p className="mt-1 text-sm text-[color:var(--text-muted)]">{candidateEmail || "No email available"}</p>
-                  <p className="mt-1 text-sm text-[color:var(--text-muted)]">{candidatePosition || "No position available"}</p>
-                </div>
+            <section className="panel p-5 sm:p-6">
+              <div className="border-b-2 border-[color:var(--ink)] pb-4">
+                <h2 className="font-display text-[1.875rem] text-[color:var(--ink)]">{candidateName}</h2>
+                <p className="mt-1 break-words text-sm text-[color:var(--ink-muted)]">{candidateEmail || "No email available"}</p>
+                <p className="mt-1 text-sm text-[color:var(--ink-muted)]">{candidatePosition || "No position available"}</p>
               </div>
 
               <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={handleRecordUpdate}>
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Status</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
                   <input
                     value={statusValue}
                     onChange={(event) => setStatusValue(event.target.value)}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Update candidate status"
                   />
                 </label>
 
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Stage</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
                   <input
                     value={stageValue}
                     onChange={(event) => setStageValue(event.target.value)}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Update pipeline stage"
                   />
                 </label>
@@ -386,7 +389,7 @@ export default function CandidateDetailPage() {
                 <button
                   type="submit"
                   disabled={isSavingRecord}
-                  className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:bg-[color:var(--flow-soft-blue)]/70"
+                  className="btn-primary"
                 >
                   {isSavingRecord ? "Saving..." : "Save changes"}
                 </button>
@@ -405,15 +408,15 @@ export default function CandidateDetailPage() {
               ) : null}
             </section>
 
-            <section className="rounded-2xl border border-[color:var(--border-soft)] p-5">
+            <section className="panel p-5 sm:p-6">
               <div>
-                <h2 className="font-brand-display text-lg font-semibold text-[color:var(--text-strong)]">Edit candidate data</h2>
-                <p className="mt-1 text-sm text-[color:var(--text-muted)]">Update the main profile fields and save the record with PUT /records/:id.</p>
+                <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">Edit candidate data</h2>
+                <p className="mt-1 text-sm text-[color:var(--ink-muted)]">Update the main profile fields and save the record with PUT /records/:id.</p>
               </div>
 
               <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handleCandidateSave}>
-                <label className="block text-sm text-[color:var(--text-muted)] sm:col-span-2">
-                  <span className="mb-1 block font-medium">Full name</span>
+                <label className="block text-sm text-[color:var(--ink-muted)] sm:col-span-2">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Full name</span>
                   <input
                     value={candidateFormValues.fullName}
                     onChange={(event) => {
@@ -421,13 +424,13 @@ export default function CandidateDetailPage() {
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, fullName: event.target.value }));
                     }}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Candidate full name"
                   />
                 </label>
 
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Email</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Email</span>
                   <input
                     type="email"
                     value={candidateFormValues.email}
@@ -436,13 +439,13 @@ export default function CandidateDetailPage() {
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, email: event.target.value }));
                     }}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="candidate@example.com"
                   />
                 </label>
 
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Position</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Position</span>
                   <input
                     value={candidateFormValues.position}
                     onChange={(event) => {
@@ -450,13 +453,13 @@ export default function CandidateDetailPage() {
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, position: event.target.value }));
                     }}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Applied position"
                   />
                 </label>
 
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Status</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
                   <input
                     value={candidateFormValues.status}
                     onChange={(event) => {
@@ -464,13 +467,13 @@ export default function CandidateDetailPage() {
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, status: event.target.value }));
                     }}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Current status"
                   />
                 </label>
 
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Stage</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
                   <input
                     value={candidateFormValues.stage}
                     onChange={(event) => {
@@ -478,7 +481,7 @@ export default function CandidateDetailPage() {
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, stage: event.target.value }));
                     }}
-                    className="w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="field w-full"
                     placeholder="Pipeline stage"
                   />
                 </label>
@@ -487,7 +490,7 @@ export default function CandidateDetailPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingCandidateForm}
-                    className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:bg-[color:var(--flow-soft-blue)]/70"
+                    className="btn-primary"
                   >
                     {isSubmittingCandidateForm ? "Saving candidate..." : "Save candidate data"}
                   </button>
@@ -507,18 +510,18 @@ export default function CandidateDetailPage() {
               ) : null}
             </section>
 
-            <section className="rounded-2xl border border-[color:var(--border-soft)] p-5">
+            <section className="panel p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-brand-display text-lg font-semibold text-[color:var(--text-strong)]">Notes</h2>
-                  <p className="text-sm text-[color:var(--text-muted)]">Track conversation history and recruiting context.</p>
+                  <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">Notes</h2>
+                  <p className="mt-1 text-sm text-[color:var(--ink-muted)]">Track conversation history and recruiting context.</p>
                 </div>
-                {notesFetchStatus === "loading" ? <p className="text-sm text-[color:var(--text-muted)]">Loading notes...</p> : null}
+                {notesFetchStatus === "loading" ? <p className="text-sm text-[color:var(--ink-muted)]">Loading notes...</p> : null}
               </div>
 
               <form className="mt-4 space-y-3" onSubmit={handleAddNote}>
-                <label className="block text-sm text-[color:var(--text-muted)]">
-                  <span className="mb-1 block font-medium">Add note</span>
+                <label className="block text-sm text-[color:var(--ink-muted)]">
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Add note</span>
                   <textarea
                     value={newNote}
                     onChange={(event) => {
@@ -526,15 +529,11 @@ export default function CandidateDetailPage() {
                       setNoteActionError(null);
                       setNewNote(event.target.value);
                     }}
-                    className="min-h-28 w-full rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-[color:var(--text-strong)] outline-none transition focus:border-[color:var(--flow-blue)]"
+                    className="min-h-28 field w-full"
                     placeholder="Write a note for this candidate"
                   />
                 </label>
-                <button
-                  type="submit"
-                  disabled={isSavingNote || !newNote.trim()}
-                    className="rounded-xl bg-[color:var(--flow-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:bg-[color:var(--flow-soft-blue)]/70"
-                >
+                <button type="submit" disabled={isSavingNote || !newNote.trim()} className="btn-primary">
                   {isSavingNote ? "Adding..." : "Add note"}
                 </button>
               </form>
@@ -545,7 +544,7 @@ export default function CandidateDetailPage() {
                   <button
                     type="button"
                     onClick={retryNotes}
-                    className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                    className="btn-danger mt-3"
                   >
                     Try again
                   </button>
@@ -565,17 +564,19 @@ export default function CandidateDetailPage() {
               ) : null}
 
               {notesFetchStatus === "success" && notes.length === 0 ? (
-                <p className="mt-4 text-sm text-[color:var(--text-muted)]">No notes have been added for this candidate yet.</p>
+                <p className="mt-5 border-t border-[color:var(--hairline)] pt-5 text-sm text-[color:var(--ink-muted)]">
+                  No notes have been added for this candidate yet.
+                </p>
               ) : null}
 
               {notesFetchStatus === "success" && notes.length > 0 ? (
-                <ul className="mt-4 space-y-3">
+                <ul className="mt-5 divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline)]">
                   {notes.map((note) => (
-                    <li key={note.id} className="rounded-xl border border-[color:var(--border-soft)] p-4">
+                    <li key={note.id} className="py-4">
                       <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="whitespace-pre-wrap break-words text-sm text-[color:var(--text-strong)]">{note.body}</p>
-                          <p className="mt-2 text-xs text-[color:var(--text-muted)]">
+                        <div className="min-w-0">
+                          <p className="whitespace-pre-wrap break-words text-sm text-[color:var(--ink)]">{note.body}</p>
+                          <p className="mt-2 text-xs text-[color:var(--ink-muted)]">
                             {[note.author, note.createdAt].filter(Boolean).join(" • ") || "No metadata available"}
                           </p>
                         </div>
@@ -583,7 +584,7 @@ export default function CandidateDetailPage() {
                           type="button"
                           onClick={() => handleDeleteNote(note.id)}
                           disabled={deletingNoteId === note.id}
-                          className="shrink-0 rounded-lg border border-[color:var(--flow-accent)]/45 px-3 py-2 text-sm font-medium text-[color:var(--flow-accent)] transition hover:bg-[color:var(--flow-accent)]/10 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="btn-secondary shrink-0"
                         >
                           {deletingNoteId === note.id ? "Deleting..." : "Delete"}
                         </button>
@@ -594,11 +595,11 @@ export default function CandidateDetailPage() {
               ) : null}
             </section>
 
-            <section className="space-y-3">
+            <section className="panel divide-y divide-[color:var(--hairline)] overflow-hidden">
               {detailEntries.map(([key, value]) => (
-                <div key={key} className="rounded-xl border border-[color:var(--border-soft)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">{key}</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[color:var(--text-strong)]">{toDisplayText(value)}</p>
+                <div key={key} className="grid gap-1 px-5 py-3.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6">
+                  <p className="text-xs font-semibold text-[color:var(--ink-muted)] sm:pt-0.5">{key}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm text-[color:var(--ink)]">{toDisplayText(value)}</p>
                 </div>
               ))}
             </section>

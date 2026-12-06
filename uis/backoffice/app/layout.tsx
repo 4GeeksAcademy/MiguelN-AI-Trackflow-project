@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Manrope } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import { TelemetryTracker } from "@/components/telemetry/TelemetryTracker";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+// One variable family for the whole world: its width axis gives the board's
+// condensed signage voice and the normal-width UI text (DESIGN.md).
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: "--font-ibm-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
@@ -29,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`}>
+    <html lang="en" className={archivo.variable}>
       <body className="min-h-screen text-[color:var(--foreground)]">
         <TelemetryTracker />
         {children}

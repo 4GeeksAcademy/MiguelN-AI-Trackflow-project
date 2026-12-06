@@ -1,76 +1,129 @@
 @import "tailwindcss";
 
+/*
+ * TrackFlow "Departures Board" world (DESIGN.md). The token values below are
+ * shared with uis/website/app/globals.css: keep the two in sync.
+ *
+ * Roles: Flow Blue is the enamel board (top band, primary fills, links); the
+ * page sits on a pale "platform" ground with white panels and deep blue ink;
+ * Soft Blue draws hairlines and the route line; Cream Orange is reserved for
+ * what is happening now (live counts, new arrivals, the parcel) and never
+ * carries a status or a chart series.
+ */
 :root {
   color-scheme: light;
-  --background: #f8fbff;
-  --foreground: #0b2247;
+
+  --board: #2563eb;
+  --board-deep: #0e2a6b;
+  --board-ink: #ffffff; /* 5.17:1 on --board */
+  --platform: #eef2f9;
   --surface: #ffffff;
-  --brand-primary: #2563eb;
-  --brand-secondary: #82a2e5;
-  --brand-accent: #ff9142;
-  --border-soft: rgba(130, 162, 229, 0.38);
-  /* Text and icons on a `--brand-primary` fill (primary buttons). */
-  --on-brand: #ffffff;
+  --surface-sunk: #f5f8fc;
+  --ink: #0c1c3f; /* 16.75:1 on white, 14.92:1 on --platform */
+  --ink-muted: #4a5b7e; /* 6.80:1 on white, 6.06:1 on --platform */
+  --hairline: #d6deec;
+  --hairline-strong: #b9c6dd;
+
+  --background: var(--platform);
+  --foreground: var(--ink);
+  --border-soft: var(--hairline);
+  --brand-primary: #2563eb; /* 5.17:1 as text on white, 4.60:1 on --platform */
+  --brand-primary-hover: #1d4ed8; /* white on it: 6.70:1 */
   /*
-   * Text and icons on a `--brand-accent` (Cream Orange) fill: the live RFP
-   * notification's "New" pill, nav count and bell. #0b2247 on #ff9142 measures
-   * 7.0:1 (AAA). The accent is not re-pointed in dark mode, so neither is this.
+   * Legacy name, kept because screens reference it: it is only ever used as
+   * the primary button's hover fill, so it carries the hover shade (white text
+   * on the old Soft Blue value measured 2.6:1).
    */
-  --on-accent: #0b2247;
+  --brand-secondary: var(--brand-primary-hover);
+  --brand-soft: #82a2e5; /* Soft Blue: hairlines and the route line only */
+  --brand-accent: #ff9142;
+  /* Text and icons on a `--brand-primary` fill. */
+  --on-brand: #ffffff;
+  /* Text and icons on `--brand-accent`: #0c1c3f on #ff9142 measures 7.48:1. */
+  --on-accent: #0c1c3f;
+  --focus-ring: #2563eb;
 
   /*
    * Incident status marks. These are the fixed status roles from the data-viz
    * reference palette, not series colours, and they are never reused to tell
-   * one series from another.
+   * one series from another. They always ship with an icon and a label.
    *
    * On this white surface `--status-warning` measures 1.83:1, so it appears
    * only as a filled mark beside a text label and an icon - never as text and
    * never as the sole carrier of meaning. The other three clear 3:1
    * (critical 4.80, good 3.35, muted 3.59). The chosen trio also clears the
-   * validator's CVD and normal-vision separation gates as an adjacent set,
-   * which the warning/serious pairing did not.
+   * validator's CVD and normal-vision separation gates as an adjacent set.
+   * Warning sits close to Cream Orange (normal-vision dE 8.7), which is why
+   * the accent never marks a status: its count badges carry a number and
+   * the warning mark always carries its icon and word.
    */
   --status-critical: #d03b3b;
   --status-warning: #fab219;
   --status-good: #0ca30c;
   --status-muted: #898781;
+  /* Ink on a status fill (glyphs inside status marks): 7.9:1 on warning. */
+  --on-status: #0c1c3f;
 
   /*
-   * Sales forecast chart: two series, the forecast (with its 80% band) and the actual
-   * revenue. Checked with the data-viz validator as an adjacent categorical pair: light
-   * on #ffffff all checks pass (CVD ΔE 31.3 protan, normal-vision ΔE 39.3, both >= 3:1);
-   * dark on #111b2e all pass (CVD ΔE 26.7, normal-vision ΔE 30.1, L inside 0.48-0.70).
+   * Sales forecast chart: two series, the forecast (with its 80% band) and the
+   * actual revenue. Validated with the data-viz script as an adjacent pair, light
+   * on #ffffff: lightness, chroma and contrast pass; CVD dE 9.7 (deutan, >= 8),
+   * normal-vision dE 22.6. The actual series is fuchsia rather than orange so
+   * Cream Orange keeps its one job; against the status set it measures dE 22.0
+   * to critical, 44.5 to good, 36.7 to the accent. Dark values: see below.
    */
   --chart-forecast: #2563eb;
-  --chart-actual: #e8590c;
+  --chart-actual: #a21caf;
+
+  --radius-tile: 3px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --shadow-overlay: 0 18px 40px -16px rgba(12, 28, 63, 0.32), 0 2px 6px rgba(12, 28, 63, 0.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-manrope);
-  --font-mono: var(--font-ibm-plex-mono);
+  --font-sans: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 body {
-  background: radial-gradient(1200px 540px at 100% -20%, rgba(37, 99, 235, 0.14), transparent 70%),
-    radial-gradient(820px 420px at 0% 100%, rgba(255, 145, 66, 0.12), transparent 68%),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-manrope), "Segoe UI", sans-serif;
+  font-family: var(--font-archivo), "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--brand-primary);
+  scrollbar-color: var(--hairline-strong) transparent;
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.22);
+  background: color-mix(in srgb, var(--brand-primary) 24%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
 }
 
 /*
  * Dark mode follows the operating system (`prefers-color-scheme`); there is no
  * in-app toggle. Two layers:
  *
- * 1. The backoffice tokens above get dark values. The brand blue is lightened
- *    to #6ea0f7 so it still reads as text on the dark surface (6.59:1), which
- *    makes white on it fail, hence `--on-brand` turns dark (7.16:1).
+ * 1. The tokens above get dark values: a night platform (#0a1530), panels
+ *    (#111f3d), light ink. The brand blue is lightened to #7da6f7 so it reads
+ *    as text and links on the panel (6.74:1), which makes white on it fail,
+ *    hence `--on-brand` turns dark. The board band keeps Flow Blue with white
+ *    text (5.17:1).
  * 2. The Tailwind palette steps the screens use (slate, red, orange, amber,
  *    emerald, blue) are re-pointed, so every existing class keeps its role:
  *    a light tint (50/100) becomes a dark tint, a strong text step (600-900)
@@ -80,22 +133,36 @@ body {
  *    by one so `text-slate-500` stays above 4.5:1.
  *
  * Every text pair the screens use was measured against these values and clears
- * WCAG AA (4.5:1); the lowest is `text-red-700` on `bg-red-100` at 5.24:1. The
- * status marks keep their colours and clear 3:1 on the dark surface
+ * WCAG AA (4.5:1): ink on night 15.34, muted ink on night 8.24 and on the panel
+ * 7.45. The status marks keep their colours and clear 3:1 on the dark surface
  * (critical 3.58, warning 9.38, good 5.13, muted 4.79).
  */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --background: #0b1220;
-    --foreground: #e6edf8;
-    --surface: #111b2e;
-    --brand-primary: #6ea0f7;
-    --brand-secondary: #9dbcf3;
-    --chart-forecast: #5b8ff0;
-    --chart-actual: #e2742f;
-    --border-soft: rgba(130, 162, 229, 0.26);
-    --on-brand: #0b1220;
+    --board: #2563eb;
+    --board-deep: #081436;
+    --platform: #0a1530;
+    --surface: #111f3d;
+    --surface-sunk: #0d1935;
+    --ink: #e6edf8;
+    --ink-muted: #9fb0cf;
+    --hairline: #22335a;
+    --hairline-strong: #31466f;
+    --brand-primary: #7da6f7;
+    --brand-primary-hover: #a3c0fa;
+    --brand-soft: #4d6aa8;
+    --on-brand: #0a1530;
+    --focus-ring: #a3c0fa;
+    /*
+     * Forecast pair on the dark panel #111f3d, validated as an adjacent pair:
+     * every check passes, CVD dE 12.8 (deutan), normal-vision dE 23.1, both
+     * inside the dark lightness band. A lighter fuchsia failed CVD (dE 3.7):
+     * the pair is separated by lightness as well as hue.
+     */
+    --chart-forecast: #6f9bf5;
+    --chart-actual: #ac36c1;
+    --shadow-overlay: 0 18px 40px -16px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
 
     --color-amber-50: oklch(27.9% 0.077 45.635);
     --color-amber-100: oklch(41.4% 0.112 45.904);
@@ -165,14 +232,238 @@ body {
     --color-slate-950: oklch(98.4% 0.003 247.858);
   }
 
-  body {
-    background: radial-gradient(1200px 540px at 100% -20%, rgba(110, 160, 247, 0.12), transparent 70%),
-      radial-gradient(820px 420px at 0% 100%, rgba(255, 145, 66, 0.07), transparent 68%),
-      var(--background);
-  }
-
   ::selection {
-    background: rgba(110, 160, 247, 0.32);
+    background: color-mix(in srgb, var(--brand-primary) 32%, transparent);
+  }
+}
+
+/*
+ * World utilities. Each sets several declarations, so Tailwind v4 sorts it
+ * before single-purpose utilities: a `w-24`, `px-6` or `min-h-12` written next
+ * to one of these still wins. None of them sets a width.
+ */
+@utility font-display {
+  font-variation-settings: "wdth" 72;
+  font-weight: 760;
+  letter-spacing: -0.012em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+@utility font-condensed {
+  font-variation-settings: "wdth" 82;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility page-shell {
+  margin-inline: auto;
+  max-width: 76rem;
+  padding: 2rem 1rem 3rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 48rem) {
+    padding-inline: 2.5rem;
+  }
+}
+
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 620;
+  font-variation-settings: "wdth" 92;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+  &:disabled,
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+@utility btn-primary {
+  @apply btn;
+  background-color: var(--brand-primary);
+  color: var(--on-brand);
+  &:hover:not(:disabled) {
+    background-color: var(--brand-primary-hover);
+  }
+}
+
+/* The one invited action of a page: Cream Orange, ink text (7.48:1). */
+@utility btn-accent {
+  @apply btn;
+  background-color: var(--brand-accent);
+  color: var(--on-accent);
+  &:hover:not(:disabled) {
+    background-color: #ff7d1f;
+  }
+}
+
+@utility btn-secondary {
+  @apply btn;
+  background-color: var(--surface);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+  &:hover:not(:disabled) {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+  }
+}
+
+@utility btn-quiet {
+  @apply btn;
+  background-color: transparent;
+  color: var(--brand-primary);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--brand-primary) 9%, transparent);
+  }
+}
+
+@utility btn-danger {
+  @apply btn;
+  background-color: var(--surface);
+  border-color: var(--color-red-300);
+  color: var(--color-red-700);
+  &:hover:not(:disabled) {
+    background-color: var(--color-red-50);
+  }
+}
+
+@utility field {
+  padding: 0.5rem 0.75rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  transition:
+    border-color 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out);
+  &::placeholder {
+    color: var(--ink-muted);
+  }
+  &:hover:not(:disabled):not(:focus) {
+    border-color: color-mix(in srgb, var(--brand-primary) 45%, var(--hairline-strong));
+  }
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--status-critical);
+  }
+  &:disabled {
+    background-color: var(--surface-sunk);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+}
+
+@utility text-link {
+  color: var(--brand-primary);
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-primary) 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 120ms var(--ease-out);
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/*
+ * The split-flap tile, the world's signature: figures, station codes and
+ * status words only. The hairline across its middle is the flap split; a
+ * tile on a coloured fill sets `--flap-split` to a shade of that fill, so the
+ * split never reads as a strikethrough.
+ */
+@utility flap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.125em 0.4em;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-tile);
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.5px),
+    var(--flap-split, var(--hairline)) calc(50% - 0.5px),
+    var(--flap-split, var(--hairline)) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "wdth" 80;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* Table header cell and body row in the timetable rhythm. */
+@utility table-th {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--hairline-strong);
+  background-color: var(--surface-sunk);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 620;
+  font-variation-settings: "wdth" 85;
+  letter-spacing: 0.01em;
+  text-align: left;
+}
+
+@utility table-row {
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color 120ms var(--ease-out);
+  &:hover {
+    background-color: color-mix(in srgb, var(--brand-primary) 4%, transparent);
+  }
+}
+
+/*
+ * The flap turning over, played once when a figure or status changes. Used
+ * only behind `motion-safe:`, so reduced motion shows the new value at once.
+ */
+@keyframes flap-flip {
+  0% {
+    transform: perspective(28rem) rotateX(0deg);
+  }
+  45% {
+    transform: perspective(28rem) rotateX(-88deg);
+  }
+  55% {
+    transform: perspective(28rem) rotateX(88deg);
+  }
+  100% {
+    transform: perspective(28rem) rotateX(0deg);
   }
 }
 

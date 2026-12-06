@@ -31,11 +31,11 @@ export function AuthGuard({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={retry}
-              className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+              className="btn-danger"
             >
               Try again
             </button>
-            <Link href={LOGIN_PATH} className="text-sm font-semibold text-[color:var(--flow-blue)] hover:underline">
+            <Link href={LOGIN_PATH} className="text-link text-sm">
               Go to sign in
             </Link>
           </div>
@@ -47,10 +47,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center px-6 py-24">
       <div
-        className="h-8 w-8 animate-spin rounded-full border-2 border-[color:var(--border-soft)] border-t-[color:var(--flow-blue)]"
+        className="h-8 w-8 rounded-full border-2 border-[color:var(--hairline-strong)] border-t-[color:var(--brand-primary)] motion-safe:animate-spin"
         aria-hidden="true"
       />
-      <p role="status" className="mt-4 text-sm text-[color:var(--text-muted)]">
+      <p role="status" className="mt-4 text-sm text-[color:var(--ink-muted)]">
         {status === "loading" ? "Checking your session..." : "Redirecting to sign in..."}
       </p>
     </main>

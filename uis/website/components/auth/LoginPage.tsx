@@ -85,7 +85,7 @@ export default function LoginPage() {
       footer={
         <>
           No account yet?{" "}
-          <Link href="/register" className="font-semibold text-[color:var(--flow-blue)] hover:underline">
+          <Link href="/register" className="text-link">
             Create one
           </Link>
         </>
@@ -128,7 +128,7 @@ export default function LoginPage() {
         <div className="-mt-1 flex justify-end">
           <Link
             href={FORGOT_PASSWORD_PATH}
-            className="text-xs font-medium text-[color:var(--flow-blue)] hover:underline"
+            className="text-link text-xs"
           >
             Forgot your password?
           </Link>
@@ -139,7 +139,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-primary mt-2 min-h-11"
         >
           {isSubmitting ? "Signing in..." : "Sign in"}
         </button>

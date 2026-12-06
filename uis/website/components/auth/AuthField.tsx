@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type InputHTMLAttributes } from "react";
+import { Icon } from "@/components/common/Icon";
 
 type AuthFieldProps = {
   label: string;
@@ -10,8 +11,7 @@ type AuthFieldProps = {
   hint?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "id">;
 
-const baseFieldClassName =
-  "w-full rounded-xl border bg-[color:var(--surface)] px-3 py-2 text-sm text-[color:var(--text-strong)] outline-none transition disabled:cursor-not-allowed disabled:opacity-60";
+const baseFieldClassName = "field w-full disabled:cursor-not-allowed";
 
 /** Labeled input that renders its own validation message and wires `aria-describedby`. */
 export function AuthField({ label, value, onValueChange, error, hint, ...inputProps }: AuthFieldProps) {
@@ -21,8 +21,8 @@ export function AuthField({ label, value, onValueChange, error, hint, ...inputPr
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
 
   return (
-    <div className="block text-sm text-[color:var(--text-muted)]">
-      <label htmlFor={inputId} className="mb-1 block font-medium text-[color:var(--text-strong)]">
+    <div className="block text-sm text-[color:var(--ink-muted)]">
+      <label htmlFor={inputId} className="mb-1.5 block font-semibold text-[color:var(--ink)]">
         {label}
       </label>
       <input
@@ -32,19 +32,16 @@ export function AuthField({ label, value, onValueChange, error, hint, ...inputPr
         onChange={(event) => onValueChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className={`${baseFieldClassName} ${
-          error
-            ? "border-red-300 focus:border-red-500"
-            : "border-[color:var(--border-soft)] focus:border-[color:var(--flow-blue)]"
-        }`}
+        className={`${baseFieldClassName} ${error ? "border-[color:var(--status-critical)]" : ""}`.trim()}
       />
       {hint ? (
-        <span id={hintId} className="mt-1 block text-xs text-[color:var(--text-muted)]">
+        <span id={hintId} className="mt-1.5 block text-xs text-[color:var(--ink-muted)]">
           {hint}
         </span>
       ) : null}
       {error ? (
-        <span id={errorId} className="mt-1 block text-xs font-medium text-red-600">
+        <span id={errorId} className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-700">
+          <Icon name="alert" className="mt-px h-3.5 w-3.5 shrink-0" />
           {error}
         </span>
       ) : null}

@@ -85,7 +85,7 @@ export default function RegisterPage() {
       footer={
         <>
           Already registered?{" "}
-          <Link href={LOGIN_PATH} className="font-semibold text-[color:var(--flow-blue)] hover:underline">
+          <Link href={LOGIN_PATH} className="text-link">
             Sign in
           </Link>
         </>
@@ -123,8 +123,8 @@ export default function RegisterPage() {
           error={errors.confirmPassword}
         />
 
-        <fieldset className="mt-2 grid gap-4 rounded-2xl border border-dashed border-[color:var(--border-soft)] p-4">
-          <legend className="px-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--text-muted)]">
+        <fieldset className="mt-2 grid gap-4 rounded-[var(--radius-panel)] border border-[color:var(--hairline)] bg-[color:var(--surface-sunk)] p-4">
+          <legend className="px-1 text-sm font-semibold text-[color:var(--ink)]">
             Profile (optional)
           </legend>
 
@@ -162,7 +162,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 rounded-xl bg-[color:var(--flow-blue)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--flow-soft-blue)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-primary mt-2 min-h-11"
         >
           {isSubmitting ? "Creating account..." : "Create account"}
         </button>
